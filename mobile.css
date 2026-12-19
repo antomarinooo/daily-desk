@@ -11,7 +11,7 @@
 .quick-dialog #x-chips:empty{display:none}
 .quick-dialog .quick-actions{margin-top:10px}
 @media(pointer:coarse),(max-width:767px){
- #app .x-rz{display:none!important}
+
  #app [data-action=open-event],#app button{touch-action:manipulation;cursor:pointer}
  #app .notion-checkbox{-webkit-appearance:none}
  #app [data-task-row] [data-action=toggle-bulk-select]:not(.shown):not(.opacity-100){display:none}
@@ -115,7 +115,7 @@
 .board-stats progress{width:120px;height:5px;appearance:none;background:#e8e8e9;border-radius:4px;overflow:hidden}
 .board-stats progress::-webkit-progress-bar{background:#e8e8e9}
 .board-stats progress::-webkit-progress-value{background:#43966a}
-.board-lanes{display:grid;grid-template-columns:repeat(4,minmax(226px,1fr));align-items:stretch;gap:14px;overflow-x:auto;padding-bottom:18px;overscroll-behavior-x:contain;scrollbar-width:thin}
+.board-lanes{display:grid;grid-template-columns:repeat(var(--columns,4),minmax(226px,1fr));align-items:stretch;gap:14px;overflow-x:auto;padding-bottom:18px;overscroll-behavior-x:contain;scrollbar-width:thin}
 #app .board-lanes [data-drop-kanban]{padding:2px 1px 16px;background:transparent;border:0;min-width:0;min-height:245px}
 #app .board-lanes .lane-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
 .lane-title h3,.card-meta,.board-card footer,.board-card footer span,.card-open small,.board-add,.flag{display:flex;align-items:center;gap:6px}
@@ -145,7 +145,7 @@
 .board-card footer span{gap:3px;white-space:nowrap}
 .board-add{justify-content:center;width:100%;padding:10px;border:1px dashed #dcdcdf;border-radius:9px;font-size:12px;font-weight:510}
 @media(max-width:960px){
- .board-lanes{grid-template-columns:repeat(4,minmax(260px,80%));scroll-snap-type:x proximity}
+ .board-lanes{grid-template-columns:repeat(var(--columns,4),minmax(260px,80%));scroll-snap-type:x proximity}
  .board-lanes>section{scroll-snap-align:start}
  .moving .board-lanes{scroll-snap-type:none}
  .board-card .card-meta button,.lane-title button{width:38px;height:38px}
@@ -167,7 +167,7 @@
  #app .project-tabs button{flex:1;padding:9px 5px;gap:5px;min-height:37px}
  .board-stats{padding:10px 2px 14px;border:none}
  .board-stats progress{flex:1;min-width:0}
- .board-lanes{gap:10px;grid-template-columns:repeat(4,85%)}
+ .board-lanes{gap:10px;grid-template-columns:repeat(var(--columns,4),85%)}
  .board-card .card-open{padding-top:4px}
  .card-open strong{font-size:15px}
 }

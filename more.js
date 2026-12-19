@@ -4,7 +4,7 @@ const C=CalendarLogic,S=Store.state;
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||S.ui.modal||S.ui.drawerItem||S.ui.confirmDialog)return;
   const k=e.key.toLowerCase(),inCal=S.ui.currentView==='calendar';
-  const mode={d:'day',w:'week',m:'month',a:'agenda',f:'2week'}[k];
+  const mode={d:'day',w:'week',m:'month',a:'agenda',f:'2week',r:'3week'}[k];
   if(!mode&&!(inCal&&(/^[1-9]$/.test(k)||k==='t')))return;
   e.preventDefault();e.stopPropagation();
   if(!inCal)Store.actions.setView('calendar');

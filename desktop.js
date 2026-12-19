@@ -76,7 +76,7 @@ const Desk=(()=>{
    const view=([id,label,glyph])=>item(label,icon(glyph),`data-action="navigate" data-view="${id}"`,state.ui.currentView===id&&!(id==='projects'&&state.ui.selectedProjectId));
    const modal=(label,glyph,type)=>item(label,icon(glyph),`data-action="open-modal" data-modal="${type}"`);
    const projects=state.projects.filter(p=>p.status!=='archived');
-   return `<aside class="rail" aria-label="Navigation">${grip("nav")}<div class="rail-scroll">
+   return `<aside class="rail" aria-label="Navigation">${grip("nav")}<div class="rail-scroll"><img class="desk-brand full-brand" src="daily-desk-logo.svg" width="140" height="40" alt="Daily Desk"><img class="desk-brand compact-brand" src="favicon.svg" width="28" height="28" alt="Daily Desk">
     ${item(navWide()?'Collapse sidebar':'Expand sidebar',icon('panel-left'),`data-action="toggle-sidebar" data-desk="expand" aria-expanded="${navWide()}"`,false,'nav-toggle')}
     ${item('Today',`<span class="day-icon">${new Date().getDate()}</span>`,'data-action="navigate" data-view="today"',state.ui.currentView==='today')}
     ${modal('Search','search','quickSearch')}
@@ -88,8 +88,8 @@ const Desk=(()=>{
     ${modal('New project','plus','createProject')}
     <div style="flex:1"></div><hr>
     ${item('Switch theme',themeIcons(),'data-theme-toggle')}
-    ${item('View options',icon('sliders-horizontal'),'',false,'view-options')}
-    ${[['integrations','Integrations','plug'],['settings','Settings','settings']].map(view).join('')}
+
+    ${[['settings','Settings','settings']].map(view).join('')}
    </div></aside>`;
  }
  function tasks(state,week){

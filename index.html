@@ -3,11 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#FAFAFA" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg" id="browser-icon">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <script>
+    const browserTheme = matchMedia('(prefers-color-scheme: dark)');
+    function updateBrowserIcons() {
+      const prefix = browserTheme.matches ? 'white/' : '';
+      document.querySelector('link[rel="icon"][type="image/png"]').href = prefix + 'favicon-32x32.png';
+      document.querySelector('#browser-icon').href = browserTheme.matches ? 'white/favicon-white.svg' : 'favicon.svg';
+      document.querySelector('link[rel="apple-touch-icon"]').href = prefix + 'apple-touch-icon.png';
+    }
+    updateBrowserIcons();
+    browserTheme.addEventListener('change', updateBrowserIcons);
+  </script>
+  <script>try{let t=localStorage.getItem('planify_theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');document.querySelector('meta[name=theme-color]').content='#0a0a0a'}}catch{}</script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Planify" />
-  <title>Planify — Tasks, Projects & Calendar</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Daily Desk" />
+  <title>Daily Desk — Tasks, Projects & Calendar</title>
 
 
   <!-- Tailwind CSS -->
@@ -166,11 +181,11 @@
     }
   </style>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <meta name="theme-color" content="#FAFAFA">
-  <style>html.dark{filter:invert(.9) hue-rotate(180deg);background:#fff}[data-drag-type]{-webkit-touch-callout:none}.x-drag{opacity:.4}</style>
+  
+
+  <style>[data-drag-type]{-webkit-touch-callout:none}.x-drag{opacity:.4}</style>
 <style>.x-still .animate-clean-fade{animation:none!important}</style>
-<link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="desktop.css"><script src="desktop.js"></script><script src="interface.js"></script><link rel="stylesheet" href="mobile.css"></head>
+<link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="desktop.css"><script src="desktop.js"></script><script src="interface.js"></script><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="polish.css"></head>
 <body class="overflow-hidden select-none sm:select-auto">
   <div id="app" class="h-full w-full flex flex-col md:flex-row overflow-hidden bg-notion-bg"></div>
 
@@ -1138,7 +1153,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           timeFormat: '12h',
           surfaceTheme: 'warm',
           sidebarCollapsed: false,
-          workspaceName: 'Planify Workspace',
+          workspaceName: 'Daily Desk',
           planLabel: 'Personal Pro',
         };
 
@@ -1376,6 +1391,9 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
      */
     const Store = (() => {
       const persisted = Services.repository.loadSnapshot();
+      if (persisted.preferences?.workspaceName === 'Planify Workspace' || persisted.preferences?.workspaceName === 'Planify') {
+        persisted.preferences.workspaceName = 'Daily Desk';
+      }
       const todayISO = CalendarLogic.getTodayISO();
       const MAX_UNDO_HISTORY = 20;
 
@@ -1509,6 +1527,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         },
 
         setView(view, extra = {}) {
+          if(view==='integrations'){extra.section='integrations';view='settings'}
+          if(view==='settings')state.ui.section=extra.section||'general';
           state.ui.currentView = view;
           state.ui.selectedTaskIds = [];
           state.ui.contextMenu = null;
@@ -1841,6 +1861,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         },
 
         duplicateTask(id) {
+          pushUndoSnapshot('Duplicate task');
           const orig = state.tasks.find((t) => t.id === id);
           if (!orig) return;
           const now = new Date().toISOString();
@@ -1857,7 +1878,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           };
           state.tasks.unshift(copy);
           state.ui.contextMenu = null;
-          showToast('Task duplicated', false);
+          state.ui.drawerItem={type:'task',id:copy.id};showToast('Task duplicated', true);
           notify(true);
         },
 
@@ -1962,6 +1983,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         },
 
         duplicateEvent(id) {
+          pushUndoSnapshot('Duplicate event');
           const orig = state.events.find((e) => e.id === id);
           if (!orig) return;
           const copy = {
@@ -1971,7 +1993,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           };
           state.events.push(copy);
           state.ui.contextMenu = null;
-          showToast('Event duplicated', false);
+          state.ui.drawerItem={type:'event',id:copy.id};showToast('Event duplicated', true);
           notify(true);
         },
 
@@ -2240,8 +2262,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 data-action="toggle-bulk-select"
                 data-id="${task.id}"
                 title="${isBulkSelected ? 'Deselect task' : 'Select for batch action'}"
-                class="ui-interactive w-4 h-4 rounded flex items-center justify-center text-notion-muted hover:text-notion-text
-                  ${isBulkSelected || hasAnyBulkSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}"
+                  class="ui-interactive w-4 h-4 rounded flex items-center justify-center text-notion-muted hover:text-notion-text
+                  ${isBulkSelected ? 'opacity-100' : 'opacity-0 focus:opacity-100'}"
               >
                 ${isBulkSelected
                   ? `<span class="w-3.5 h-3.5 rounded-xs bg-notion-text text-white flex items-center justify-center">${icon('check', 'w-2.5 h-2.5')}</span>`
@@ -2959,6 +2981,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               ${UIComponents.renderQuickAddBar(state, {
                 placeholder: 'Capture a task or idea…',
               })}
+              <details class="capture-help"><summary>Natural language examples</summary>
+              ${['Enviar informe mañana por la tarde prioridad alta','Llamada el 24 de enero de 10 a 11','Hacer ejercicio cada lunes a las 8 durante media hora','Revisar contrato en 3 días hábiles','Evento: Demo en 45 minutos','Planificar fin de mes 1h30m','Review in 2 business days at noon'].map(x=>`<button type="button" data-sample="${x}">${x}</button>`).join('')}</details>
             </div>
 
             ${inboxTasks.length === 0
@@ -3300,13 +3324,17 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
       function renderProjectKanban(state, project, projectTasks) {
         const stages=[['todo','Not started','circle-dashed'],['in_progress','In progress','circle-dot'],['review','In review','zap'],['done','Completed','circle-check']];
+        const board=boardPrefs(project.id);
+        const labeled=stages.map(([key,name,glyph])=>[key,esc(board.names?.[key]||name),glyph]);
+        const visible=board.done?labeled:labeled.slice(0,3);
         const count=projectTasks.filter(t=>t.completed).length;
         const progress=projectTasks.length?Math.round(count*100/projectTasks.length):0;
         const stage=t=>t.completed?'done':t.status||'todo';
         return `<div class="board-stats">
           <span>${projectTasks.length} tasks</span><progress value="${progress}" max="100"></progress><span>${progress}% complete</span>
         </div>
-        <div class="board-lanes overflow-x-auto">${stages.map(([key,label,glyph])=>{
+        ${boardControls(project.id,board,stages)}
+        <div data-board-sort="${board.sort}" class="board-lanes overflow-x-auto ${board.compact?'compact':''} ${board.neutral?'neutral':''} ${board.notes?'':'hide-notes'} ${board.flags?'':'hide-flags'} ${board.dates?'':'hide-dates'}" style="--columns:${visible.length}">${visible.map(([key,label,glyph])=>{
           const tasks=projectTasks.filter(t=>stage(t)===key);
           const add=`data-action="open-modal" data-modal="createTask" data-column="${key}" data-default-project="${project.id}"`;
           return `<section data-drop-kanban="${key}">
@@ -3328,7 +3356,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 ${t.description?`<span>${esc(t.description)}</span>`:''}
                 <small>${icon('calendar-days')}${t.dueDate?CalendarLogic.formatShortMonthDay(t.dueDate):'No due date'}${t.startTime?' · '+CalendarLogic.formatTime(t.startTime,state.preferences.timeFormat):''}</small>
                </button>
-               <footer><select data-stage="${t.id}" aria-label="Move ${esc(t.title)}">${stages.map(([value,name])=>`<option value="${value}" ${key===value?'selected':''}>${name}</option>`).join('')}</select>
+               <footer><select data-stage="${t.id}" aria-label="Move ${esc(t.title)}">${labeled.map(([value,name])=>`<option value="${value}" ${key===value?'selected':''}>${name}</option>`).join('')}</select>
                ${meta.length?`<span>${icon('list-checks')}${meta.filter(m=>m.completed).length}/${meta.length}</span>`:''}
                <span>${icon('clock')}${CalendarLogic.formatDuration(t.durationMinutes)}</span></footer>
               </article>`
@@ -3449,30 +3477,18 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       // 8. INTEGRATIONS VIEW
       function renderIntegrationsView() {
         return `
-          <div class="mx-auto">
-            <div class="pb-5 border-b border-notion-border mb-5">
+          <div class="sync-tab">
+            <div hidden>
               <h1>Integrations</h1>
-              <p>Move events between Planify and your other calendars.</p>
+              <p>Move events between Daily Desk and your other calendars.</p>
             </div>
             <section class="sync-settings">
-              <div><h2>${icon('calendar-sync')} Google Calendar</h2><span>Not connected</span></div>
-              <p>Choose how events should sync once you connect Google. These settings stay on this device.</p>
-              <label>Direction<select data-sync="direction">
-                <option value="both">Two-way sync</option>
-                <option value="import">Google to Planify</option>
-                <option value="export">Planify to Google</option>
-              </select></label>
-              <label>Google calendar<select disabled><option>Connect to select a calendar</option></select></label>
-              <label>Planify calendar<select data-sync="stream">
-                ${TypesAndContracts.EVENT_STREAMS.map(st=>`<option value="${st.id}">${esc(st.label)}</option>`).join('')}
-              </select></label>
-              <label data-conflicts>When both copies change<select data-sync="conflict">
-                <option value="ask">Ask before replacing</option>
-                <option value="latest">Keep the latest edit</option>
-                <option value="both">Keep both copies</option>
-              </select></label>
-              <div><button disabled>Connect Google Calendar</button><small role="status">Sync unavailable</small></div>
-              <p>Google sign-in is not enabled yet. No events are being sent or received.</p>
+              <div><h2>${icon('calendar-sync')} Google Calendar</h2><span id="gc-state">Disconnected</span></div>
+              <p>Sync single-day events in both directions while Daily Desk is open. Recurring series and multi-day events are managed in Google Calendar.</p>
+              <label>Google calendar<select id="gc-calendar" disabled></select></label>
+              <label>Daily Desk calendar<select id="gc-stream">${TypesAndContracts.EVENT_STREAMS.map(st=>`<option value="${st.id}">${esc(st.label)}</option>`).join('')}</select></label>
+              <div><button id="gc-connect">Connect Google Calendar</button><button id="gc-run" hidden>Start sync</button><button id="gc-stop" hidden>Disconnect</button></div>
+              <small id="gc-message" role="status"></small>
             </section>
             <section class="rounded-xl border border-notion-border bg-notion-bg p-4 mb-4">
               <h2 class="text-sm">Calendar files</h2>
@@ -3489,13 +3505,25 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
       // 9. SETTINGS VIEW
       function renderSettingsView(state) {
+        const tab=state.ui.section||'general',prefs=state.preferences;
+        const label=prefs.displayName||'Local profile';
+        const profile=`<section class="prefs-box"><div class="profile-id"><b>${esc(Array.from(label)[0].toUpperCase())}</b><div><h2>${esc(label)}</h2><p>Local profile · This device</p></div></div>
+          <form id="local-profile"><label>Display name<input name="displayName" maxlength="60" value="${esc(prefs.displayName||'')}" required></label>
+          <label>Email (optional)<input name="profileEmail" type="email" value="${esc(prefs.profileEmail||'')}"></label>
+          <button type="submit">Save profile</button></form></section>`;
+        return `<div class="settings-page mx-auto"><div class="prefs-head"><h1>Settings</h1><button data-action="open-modal" data-modal="shortcuts">${icon('keyboard')} Shortcuts</button></div>
+          <div class="prefs-tabs">${Object.entries({general:'General',profile:'Profile',views:'Views',integrations:'Integrations'}).map(([k,l])=>`<button data-section="${k}" aria-pressed="${k===tab}">${l}</button>`).join('')}</div>
+          ${tab==='profile'?profile:tab==='integrations'?renderIntegrationsView():tab==='views'?`<section class="prefs-box view-prefs">${window.viewPrefs?.()||''}</section>`:generalSettings(state)}
+          <section class="prefs-box daily-desk-credits"><h2>Credits</h2><p>Daily Desk is crafted with care by <a href="https://github.com/antomarinooo" target="_blank" rel="noopener noreferrer">antomarinooo on GitHub</a>.</p></section></div>`;
+      }
+      function generalSettings(state) {
         const prefs = state.preferences;
 
         return `
-          <div class="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 pb-24 animate-clean-fade">
-            <div class="flex items-start justify-between gap-3 pb-5 border-b border-notion-border mb-6">
+          <div class="general-prefs">
+            <div hidden>
               <div>
-                <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight text-notion-text">Settings</h1>
+                <h1>Settings</h1>
                 <p class="text-xs sm:text-sm text-notion-muted mt-0.5">Customize appearance, taxonomy, and workspace preferences.</p>
               </div>
               <button data-action="open-modal" data-modal="shortcuts" class="ui-interactive inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-notion-border bg-notion-bg hover:bg-notion-subtle text-notion-text">
@@ -3539,12 +3567,11 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <div class="text-xs font-medium text-notion-text">Surface palette</div>
-                    <div class="text-[11px] text-notion-muted">Warm editorial neutral (#FAFAFA) or crisp pure white.</div>
+                    <div class="text-xs font-medium text-notion-text">Theme</div>
+                    <div class="text-[11px] text-notion-muted">Choose a theme or match your device.</div>
                   </div>
-                  <select data-pref-select="surfaceTheme" class="px-2.5 py-1.5 text-xs rounded-lg border border-notion-border bg-notion-bg text-notion-text">
-                    <option value="warm" ${prefs.surfaceTheme === 'warm' ? 'selected' : ''}>Warm Neutral</option>
-                    <option value="pure" ${prefs.surfaceTheme === 'pure' ? 'selected' : ''}>Pure White</option>
+                  <select data-x-theme class="px-2 py-1 text-xs rounded-lg border border-notion-border">
+                    ${['system','light','dark'].map(v=>`<option value="${v}" ${(window.savedTheme?.()||'system')===v?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}
                   </select>
                 </div>
 
@@ -3654,7 +3681,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             <label>Calendar<select ${attr('stream')}>${options(TypesAndContracts.EVENT_STREAMS.map(s=>[s.id,s.label]),evt.stream)}</select></label>
             <label>Repeat<select ${edit?`data-x-repeat="event" data-id="${id}"`:'name="repeat"'}>${options(repeats,evt.repeat||'')}</select></label>
             <label>Project<select ${attr('projectId')}>${options(projects,evt.projectId||'')}</select></label>
-            <fieldset><legend>Color</legend><div class="ev-colors">${palette.map(c=>edit?
+            <fieldset class="palette-field"><legend>Color</legend><div class="ev-colors">${palette.map(c=>edit?
               `<button type="button" title="${c.name}" aria-label="${c.name}" aria-pressed="${color===c.hex}" data-action="set-event-color" data-id="${id}" data-color="${c.hex}" style="background:${c.soft}"></button>`:
               `<input type="radio" name="color" value="${c.hex}" title="${c.name}" aria-label="${c.name}" style="background:${c.soft}" ${color===c.hex?'checked':''}>`).join('')}</div></fieldset>
           </div>
@@ -3675,7 +3702,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 <div class="px-4 py-3 border-b border-notion-border flex items-center justify-between shrink-0">
                   <div class="flex items-center gap-2">
                     <input type="checkbox" class="notion-checkbox" ${task.completed ? 'checked' : ''} data-action="toggle-task" data-id="${task.id}" />
-                    <span class="text-xs font-medium text-notion-muted">${task.completed ? 'Completed' : 'Mark as completed'}</span>
+                    <span class="text-xs font-medium text-notion-muted">${task.completed ? 'Completed' : 'Complete task'}</span>
                   </div>
                   <div class="flex items-center gap-1">
                     <button data-action="duplicate-task" data-id="${task.id}" class="ui-interactive p-1.5 rounded-md hover:bg-notion-subtle text-notion-muted hover:text-notion-text" title="Duplicate task">
@@ -4105,6 +4132,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
         if (modal.type === 'shortcuts') {
           const groups = [
+            ...(window.extraKeys||[]),
             {
               title: 'Quick Actions',
               items: [
@@ -4116,7 +4144,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               ],
             },
             {
-              title: 'Navigation',
+              title: 'Navigation outside calendar',
               items: [
                 { keys: ['1'], desc: 'Today' },
                 { keys: ['2'], desc: 'Inbox' },
@@ -4131,10 +4159,10 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
           return `
             <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/25 animate-clean-fade" data-action="close-modal">
-              <div class="w-full max-w-lg rounded-2xl border border-notion-border bg-notion-bg p-5" data-boundary>
+              <div class="shortcut-box w-full max-w-lg rounded-2xl border border-notion-border bg-notion-bg p-5" data-boundary>
                 <div class="flex items-center justify-between pb-3 border-b border-notion-border mb-4">
                   <div class="flex items-center gap-2">
-                    ${icon('keyboard', 'w-4 h-4 text-notion-muted')}
+                    ${icon('keyboard' , 'w-4 h-4 text-notion-muted')}
                     <h2 class="text-sm font-semibold text-notion-text">Keyboard Shortcuts</h2>
                   </div>
                   <button data-action="close-modal" class="text-notion-muted hover:text-notion-text">${icon('x', 'w-4 h-4')}</button>
@@ -4220,7 +4248,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             { id: 'projects', label: 'Projects', icon: 'folder' },
             { id: 'tasks', label: 'All Tasks', icon: 'check-square' },
             { id: 'completed', label: 'Completed', icon: 'check-circle-2' },
-            { id: 'integrations', label: 'Integrations', icon: 'calendar' },
+
             { id: 'settings', label: 'Settings', icon: 'settings' },
           ];
           return `
@@ -4379,7 +4407,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         const tomorrowISO = CalendarLogic.addDays(todayISO, 1);
 
         return `
-          <div class="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[95vw] px-3.5 py-2 rounded-2xl bg-[#1F1F1D] text-white text-xs flex flex-wrap items-center gap-2 animate-clean-fade">
+          <div role="status" class="app-toast fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[95vw] px-3.5 py-2 rounded-2xl bg-[#1F1F1D] text-white text-xs flex flex-wrap items-center gap-2 animate-clean-fade">
             <span class="font-semibold px-2 py-0.5 rounded-lg bg-white/15">${count} selected</span>
 
             <button data-action="bulk-complete" class="ui-interactive px-2.5 py-1 rounded-lg hover:bg-white/15 flex items-center gap-1.5">
@@ -4424,7 +4452,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         if (!state.ui.toast) return '';
         const { message, canUndo } = state.ui.toast;
         return `
-          <div class="fixed bottom-16 md:bottom-5 right-4 z-50 px-3.5 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-xs font-medium flex items-center gap-3 animate-clean-fade">
+          <div role="status" class="app-toast fixed bottom-16 md:bottom-5 right-4 z-50 px-3.5 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-xs font-medium flex items-center gap-3 animate-clean-fade">
             <span>${esc(message)}</span>
             ${canUndo ? `
               <button data-action="undo-last" class="ui-interactive px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-white font-semibold">
@@ -4455,11 +4483,11 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         return `
           <header class="md:hidden safe-top px-4 h-12 border-b border-notion-border bg-notion-sidebar flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2 min-w-0">
-              <div class="w-6 h-6 rounded-md bg-[#1F1F1D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">P</div>
+              <img src="favicon-64x64.png" alt="" width="24" height="24">
               <span class="text-sm font-semibold text-notion-text truncate">${esc(state.preferences.workspaceName)}</span>
             </div>
             <div class="flex items-center gap-1">
-              <button data-theme-toggle title="Switch theme" aria-label="Switch theme">${Desk.themeIcons()}</button><button class="view-options" aria-label="View options">${icon('sliders-horizontal','w-4 h-4')}</button><button data-action="open-modal" data-modal="quickSearch" class="ui-interactive p-2 rounded-lg text-notion-muted hover:bg-notion-hover" aria-label="Search">
+              <button data-theme-toggle title="Switch theme" aria-label="Switch theme">${Desk.themeIcons()}</button><button data-action="navigate" data-view="settings" aria-label="Settings">${icon('sliders-horizontal','w-4 h-4')}</button><button data-action="open-modal" data-modal="quickSearch" class="ui-interactive p-2 rounded-lg text-notion-muted hover:bg-notion-hover" aria-label="Search">
                 ${icon('search', 'w-4 h-4')}
               </button>
               <button data-action="open-modal" data-modal="createTask" class="ui-interactive p-2 rounded-lg text-notion-text hover:bg-notion-hover" aria-label="New task">
@@ -4530,7 +4558,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         const activeFilterAttr = activeEl?.getAttribute('data-filter-input') || null;
         const selStart = activeEl?.selectionStart ?? null;
 
-        const key = [state.ui.currentView,state.ui.selectedProjectId,state.ui.calendarMode].join('/');
+        const key = [state.ui.currentView,state.ui.selectedProjectId,state.ui.calendarMode,state.ui.section].join('/');
         PlanUI.render(root, {
           navigation: Desk.rail(state),
           main: `<div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
@@ -4939,7 +4967,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
             if (createAsEvent) {
               Store.actions.createEvent({
-                title: parsed.cleanTitle,
+                title: parsed.cleanTitle,repeat:parsed.repeat,
                 date: finalDate || CalendarLogic.getTodayISO(),
                 startTime: parsed.startTime || '10:00',
                 durationMinutes: parsed.durationMinutes || 60,
@@ -4950,7 +4978,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               });
             } else {
               Store.actions.createTask({
-                title: parsed.cleanTitle,
+                title: parsed.cleanTitle,repeat:parsed.repeat,
                 dueDate: finalDate,
                 startTime: parsed.startTime || null,
                 durationMinutes: parsed.durationMinutes || 30,
@@ -5256,6 +5284,6 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 <script src="extras.js"></script>
 <script src="views.js"></script>
 <script src="features.js"></script>
-<script src="more.js"></script>
+<script src="more.js"></script><script src="polish.js"></script><script src="calendar-sync.js"></script>
 </body>
 </html>

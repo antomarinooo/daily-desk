@@ -1,0 +1,126 @@
+html:root{--bg-primary:#fff;--bg-sidebar:#fefefe;--surface:#fefefe;background:#fff;color-scheme:light;filter:none}
+html:root.dark{background:#0a0a0a;color-scheme:dark;filter:none}
+html body{background:#fff;color-scheme:light;min-height:100dvh}
+html.dark body{filter:invert(.96) hue-rotate(180deg)}
+#app,#app main,#app #x-scroll,#app .month-grid{background:#fff}
+#app :is(.rail,.todo-pane,.planner-bar,header,nav,.board-card,.month-detail,.prefs-box,.x-drawer aside,.task-body,.event-scroll,.sync-settings,.shortcut-box,.bg-notion-bg:not(button)),#app .fixed[data-action=close-modal]>div,.quick-dialog form{background-color:var(--surface)}
+#app .planner-bar{border-bottom:1px solid #efeff0}
+#app #x-scroll .x-block{padding:2px 6px 1px;line-height:1.18}
+#app #x-scroll .x-block.brief{padding-top:1px}
+#app #x-scroll .x-block>.font-semibold{line-height:1.18}
+#app .range-days [data-context-id]{padding:4px 7px}
+#resize-tip{position:fixed;background:#222228;color:#fff;padding:8px 11px;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none;z-index:100}
+@media(pointer:coarse),(max-width:767px){
+ #app #x-scroll .x-block:has(.x-rz){padding-right:22px}
+ #app #x-scroll .x-block:has(.x-rz) .x-rz{left:auto;right:0;display:grid;place-items:center;width:30px;height:min(24px,100%);touch-action:none;user-select:none}
+ #app #x-scroll .x-rz:after{content:"";width:13px;height:3px;border-radius:4px;background:currentColor;opacity:.55}
+ #app #x-scroll .x-block:has(.x-rz) .x-rz[data-edge=s]{display:none}
+ #app #x-scroll .x-block:not(.brief):has(.x-rz) .x-rz[data-edge=e]{height:min(28px,100%)}
+ #app #x-scroll .x-block{container-type:inline-size}
+ @container(max-width:65px){#app #x-scroll .x-block:has(.x-rz) .x-rz[data-edge=e]{width:18px;height:16px}}
+}
+#app .task-palette{display:grid;gap:7px;font-size:12px}
+#app .palette-field{grid-column:1/-1}
+#app .ev-colors{display:flex;gap:7px;flex-wrap:wrap;height:auto;margin-top:5px;padding:0}
+#app :is(.event-fields,.task-palette) .ev-colors :is(input,button){appearance:none;-webkit-appearance:none;border:1px solid #00000008;width:32px;height:30px;min-height:0;min-width:0;padding:0;margin:0;border-radius:9px;cursor:pointer;position:relative}
+#app .ev-colors :is([aria-pressed=true],:checked){outline:1px solid #333;outline-offset:2px}
+#app .ev-colors :is([aria-pressed=true],:checked):after{content:"";position:absolute;top:7px;left:12px;width:6px;height:11px;border:solid #303039;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#app .fixed.x-drawer aside:is(.event-box,.task-box)>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 16px;min-height:52px;background:#fefefe;border-bottom:1px solid #e9e9ec;flex:none;position:sticky;top:0;z-index:3}
+#app .fixed.x-drawer aside>div:first-child>div{display:flex;align-items:center;gap:6px}
+#app .fixed.x-drawer aside>div:first-child button{display:grid;place-items:center;width:34px;height:34px;min-width:34px;border-radius:8px}
+#app .fixed.x-drawer aside>div:first-child span{font-size:13px;font-weight:560;color:#242428;padding:0}
+#app .fixed.x-drawer aside>div:first-child button:hover{background:#f1f1f2}
+#app .fixed.x-drawer aside>div:first-child>div:last-child{margin-left:auto;gap:2px}
+#app .fixed.x-drawer aside>div:first-child select{order:-1;margin-right:5px}
+#app .fixed.x-drawer aside .x-grip{top:55px;height:calc(100% - 55px)}
+#app .fixed:has(>.shortcut-box) .shortcut-box{max-width:700px;max-height:85dvh;overflow:auto;padding:18px}
+#app .shortcut-box kbd{font-size:11px;white-space:nowrap}
+#app .prefs-head,#app .prefs-head button,#app .profile-id,#app .view-prefs label,.board-controls,.board-controls label{display:flex;align-items:center;gap:9px}
+#app .prefs-head,#app .view-prefs label{justify-content:space-between}
+#app .prefs-head button,#app .board-config summary{border:1px solid #e6e6e8;padding:7px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+#app .prefs-tabs{display:flex;gap:3px;padding:3px;background:#f1f1f3;border-radius:10px;margin:17px 0}
+#app .prefs-tabs button{flex:1;font-weight:530;font-size:13px;border-radius:7px;padding:8px 4px}
+#app .prefs-tabs [aria-pressed=true]{background:#fefefe}
+#app .settings-page .general-prefs>div[hidden]{display:none}
+#app .prefs-box,#app .settings-page .general-prefs .space-y-6>div{padding:16px;border:1px solid #e7e7ea;border-radius:12px;background:#fefefe;font-size:13px}
+#app .profile-id b{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:white;background:#242428;font-size:17px}
+#app .prefs-box form,#app .prefs-box form label,#app .view-prefs{display:grid;gap:9px}
+#app .prefs-box form{margin-top:18px;gap:15px}
+#app .prefs-box form input,#app .view-prefs select,#app .board-controls select{border:1px solid #dedee2;font-size:13px;border-radius:7px;padding:7px;min-width:0;background:#fefefe}
+#app .prefs-box form button{justify-self:start;background:#252529;color:#fff;border-radius:8px;padding:9px 14px}
+#app .view-prefs b{border-top:1px solid #eee;padding-top:15px;margin-top:4px}
+#app .view-prefs input,.board-controls input{width:17px;height:17px;accent-color:#242428}
+#app .view-prefs label{min-height:30px}
+#app .board-config{margin:0 0 12px}
+#app .board-config summary{display:flex;align-items:center;gap:7px;width:max-content;font-weight:530}
+.board-config summary::-webkit-details-marker{display:none}
+.board-controls{flex-wrap:wrap;padding:12px 0;font-size:12px}
+.board-controls label{min-height:32px;margin-right:8px}
+#app .board-lanes.compact .board-card{padding:7px 10px;margin-bottom:6px}
+#app .board-lanes.compact .card-open{padding:4px 0}
+.board-lanes.hide-notes .card-open>span,.board-lanes.hide-dates .card-open small,.board-lanes.hide-flags .flag{display:none}
+#app .board-lanes.neutral .lane-title h3{color:#38383e;background:#efeff1}
+@media(max-width:767px){
+ #app .prefs-tabs button{font-size:12px;padding-inline:3px}
+ #app .settings-page :is(input:not([type=checkbox]),select){max-width:100%;min-width:0}
+ #app .settings-page .general-prefs .space-y-6>div{padding:12px}
+ #app .settings-page .general-prefs .flex{flex-wrap:wrap;gap:8px}
+ #app .fixed[data-action=close-modal]:has(#quick-search-input){align-items:flex-start;padding:calc(env(safe-area-inset-top) + 10px) 10px!important;background:rgba(0,0,0,.25)}
+ #app .fixed[data-action=close-modal]:has(#quick-search-input)>div{border-radius:15px!important;max-height:calc(var(--keyboard-height,100dvh) - 28px - env(safe-area-inset-top))!important;padding:0;overflow:hidden}
+ #app #quick-search-input{min-width:0;font-size:16px}
+ #app .fixed:has(#quick-search-input)>div>div:first-child{display:flex;align-items:center;gap:9px;padding:14px}
+ #app .fixed:has(#quick-search-input)>div>div:last-child{overflow:auto;min-height:0}
+ #app .fixed.x-drawer aside:is(.event-box,.task-box)>div:first-child{padding:6px 12px}
+ #app .fixed.x-drawer aside>div:first-child button{height:38px;width:38px}
+ #app .fixed.x-drawer aside>div:first-child select{display:none}
+ #app .event-fields,#app .task-box .task-body{padding:14px 16px 20px}
+ #app .board-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #app .board-controls label:has(select){grid-column:1/-1}
+}
+.capture-help{margin-top:7px;color:#68686e;font-size:12px}
+.capture-help summary{cursor:pointer;padding:3px}
+.capture-help button{display:block;text-align:left;padding:7px;border-radius:6px;width:100%}
+.capture-help button:hover{background:#f4f4f6}
+html.dark #app .fixed:is([data-action=close-modal],[data-action=close-drawer],[data-action=close-confirm]),html.dark body .quick-dialog{background:#ffffff70!important}
+html.dark #app .fixed:has(#quick-search-input){background:#ffffff90!important}
+#app .app-toast{display:flex;align-items:center;gap:12px;border-radius:9px;padding:9px 13px;font-size:12px;line-height:1.3}
+#app .app-toast button{border-radius:5px;padding:4px 8px}
+#app .settings-page .profile-id h2:before{display:none}
+#app .settings-page #x-settings>div{display:flex;flex-wrap:wrap;gap:7px}
+#app .settings-page #x-settings label{display:flex;align-items:center;gap:10px}
+#app .view-prefs input{flex-shrink:0}
+@media(max-width:767px){
+ #app .app-toast{bottom:calc(66px + env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px)}
+ #app .fixed.x-drawer>aside{border-radius:16px 16px 0 0!important}
+}
+#app .column-names{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:6px 0 12px;font-size:12px}
+#app .column-names label{display:grid;gap:5px;color:#68686c}
+#app .column-names input,#app .column-names button{padding:7px 9px;background:#fefefe;border:1px solid #e6e6e8;border-radius:7px;min-width:0}
+#app .column-names div{grid-column:1/-1;display:flex;gap:8px}
+#app .column-names button:first-child{background:#27272a;color:white}
+#app .lane-title h3{overflow-wrap:anywhere}
+#app .board-card select{min-width:0;max-width:50%}
+#app .rail,#app .todo-pane,#app .planner-bar,header,#app aside[data-cal-filters],#app .month-detail,#app .prefs-box,#app .sync-settings{background:#fefefe!important}
+#app,#app main,#app #x-scroll,#app .month-grid{background:#fff!important}
+#app .daily-desk-credits{border:0!important;background:transparent!important;padding:8px 0!important;box-shadow:none!important}
+#app .daily-desk-credits h2{font-size:12px;font-weight:600;color:#666}
+#app .daily-desk-credits p{font-size:12px;color:#777}
+#app .daily-desk-credits a{color:#202124;text-decoration:underline;text-underline-offset:2px}
+html.dark #app,#app html.dark{background:#0d0e10!important}
+html.dark #app main,html.dark #app #x-scroll{background:#111214!important}
+html.dark #app .rail,html.dark #app .todo-pane,html.dark #app .planner-bar,html.dark #app header,html.dark #app aside[data-cal-filters],html.dark #app .month-detail,html.dark #app .prefs-box,html.dark #app .sync-settings{background:#17181b!important}
+#app .capture-help summary{list-style:none}
+#app .capture-help summary::-webkit-details-marker{display:none}
+.capture-help summary:before{content:'›';display:inline-block;margin-right:7px;font-size:15px}
+.capture-help[open] summary:before{transform:rotate(90deg)}
+@media(max-width:767px){
+ #app .column-names{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app header{padding-top:env(safe-area-inset-top)}
+}
+
+.rail .desk-brand{width:28px;height:28px;align-self:flex-start;margin:4px 0 8px 3px}
+html:not(.dark) #app #x-scroll>div>.grid>div,html:not(.dark) #app #x-scroll>div>.grid.sticky,html:not(.dark) #app main[data-view=calendar] [data-calendar-mode],html:not(.dark) #app .range-days,html:not(.dark) #app .agenda-list{background-color:#fff!important}
+
+.rail .full-brand{display:none;width:min(140px,95%);height:auto}
+.wide-nav .rail .full-brand{display:block}
+.wide-nav .rail .compact-brand{display:none}

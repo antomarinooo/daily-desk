@@ -180,33 +180,12 @@ const PlanUI=(()=>{
 
 document.addEventListener('DOMContentLoaded',()=>{
   // Store only local choices. The backend will own credentials and sync cursors.
-  const key='planify.google.preferences';
-  let prefs={};
-  try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
-  const syncOptions=()=>{
-    const panel=document.querySelector('.sync-settings');
-    if(!panel)return;
-    for(const el of panel.querySelectorAll('[data-sync]')){
-      const value=prefs[el.dataset.sync];
-      if([...el.options].some(o=>o.value===value))el.value=value;
-    }
-    panel.querySelector('[data-conflicts]').hidden=panel.querySelector('[data-sync=direction]').value!=='both';
-  };
-  document.addEventListener('change',e=>{
-    if(!e.target.matches('[data-sync]'))return;
-    prefs[e.target.dataset.sync]=e.target.value;
-    syncOptions();
-    const msg=document.querySelector('.sync-settings small');
-    try{localStorage.setItem(key,JSON.stringify(prefs));msg.textContent='Saved on this device'}
-    catch{msg.textContent='Could not save settings'}
-  });
-  syncOptions();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const statuses=s=>new Map(s.tasks.map(t=>[t.id,!!t.completed]));
   let before=statuses(Store.state);
   let last=Store.state.ui.calendarMode;
   Store.subscribe(s=>{
-    syncOptions();
+
     const next=statuses(s),changed=new Set();
     next.forEach((done,id)=>{if(before.has(id)&&before.get(id)!==done)changed.add(id)});
     before=next;

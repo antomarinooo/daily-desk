@@ -61,7 +61,7 @@ function quickAdd(def={}){
   box.onmousedown=e=>{if(e.target===box)box.remove()};
   form.onsubmit=e=>{e.preventDefault();if(!q.value.trim())return;
     const r=parse(),ev=type?type==='event':r.suggestEvent;
-    const data={title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
+    const data={repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
     if(ev)Store.actions.createEvent({...data,date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
     else Store.actions.createTask({...data,status:def.status,dueDate:r.dueDate||def.date||(data.startTime?C.getTodayISO():null)});
     if(again){q.value='';ignored.length=0;update();q.focus()}else box.remove();
@@ -99,7 +99,7 @@ setInterval(tick,1000);
 const stamp=(d,t)=>d.replace(/-/g,'')+(t?'T'+t.replace(':','')+'00':'');
 const txt=s=>String(s||'').replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n');
 function exportIcs(){
-  const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Planify//EN',...S.events.flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@planify','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),
+  const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daily Desk//EN',...S.events.flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@dailydesk','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),
     e.allDay?'DTSTART;VALUE=DATE:'+stamp(e.date):'DTSTART:'+stamp(e.date,e.startTime),...(e.allDay?[]:['DTEND:'+stamp(e.date,e.endTime)]),'SUMMARY:'+txt(e.title),'DESCRIPTION:'+txt(e.description),'END:VEVENT']),'END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/calendar'}));a.download='planify.ics';a.click();
 }

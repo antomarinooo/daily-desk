@@ -100,22 +100,30 @@ window.PLRange=(state,mode,a,today,events,tasks)=>{
 /* Resize events and tasks from either edge, 15-minute steps */
 let rz=null,block=false,scroll=7*H;
 document.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='touch')return;const h=e.target.closest('.x-rz');if(!h)return;e.preventDefault();e.stopPropagation();
-  const el=h.parentElement;el.draggable=false;rz={el,edge:h.dataset.edge,y:e.clientY,s:+el.dataset.s,e:+el.dataset.e};rz.ns=rz.s;rz.ne=rz.e;
+  const h=e.target.closest('.x-rz');if(!h||rz||e.button!==0)return;e.preventDefault();e.stopPropagation();
+  h.setPointerCapture(e.pointerId);
+  const el=h.parentElement;el.draggable=false;rz={el,pid:e.pointerId,original:el.style.cssText,edge:h.dataset.edge,y:e.clientY,s:+el.dataset.s,e:+el.dataset.e};rz.ns=rz.s;rz.ne=rz.e;
 },true);
 document.addEventListener('pointermove',e=>{
-  if(!rz)return;const d=Math.round((e.clientY-rz.y)/H*4)*15;
+  if(!rz||rz.pid!==e.pointerId)return;const d=Math.round((e.clientY-rz.y)/H*4)*15;
   if(rz.edge==='s')rz.ns=Math.max(0,Math.min(rz.s+d,rz.e-15));else rz.ne=Math.min(1425,Math.max(rz.e+d,rz.s+15));
   rz.el.style.top=rz.ns/60*H+'px';rz.el.style.height=(rz.ne-rz.ns)/60*H-2+'px';rz.el.title=hhmm(rz.ns)+' – '+hhmm(rz.ne);
+  let tip=document.getElementById('resize-tip');
+  if(!tip){tip=document.createElement('output');tip.id='resize-tip';document.body.append(tip)}
+  tip.textContent=rz.el.title;tip.style.top=Math.max(4,e.clientY-68)+'px';tip.style.left=Math.min(innerWidth-135,Math.max(6,e.clientX-130))+'px';
 });
-const stop=()=>{
-  if(!rz)return;const {el,ns,ne,s,e}=rz;rz=null;block=true;setTimeout(()=>block=false,50);
-  if(ns===s&&ne===e)return render();
+const stop=ev=>{
+  if(!rz||ev.pointerId!==rz.pid)return;
+  const {el,ns,ne,s,e,original}=rz;rz=null;el.style.cssText=original;el.removeAttribute('title');
+  document.getElementById('resize-tip')?.remove();
+  if(ev.type==='pointercancel')return;
+  if(ns===s&&ne===e)return;
+  block=ev.pointerType!=='touch';setTimeout(()=>block=false,90);
   if(el.dataset.dragType==='event')Store.actions.updateEvent(el.dataset.dragId,{startTime:hhmm(ns),endTime:hhmm(ne)},'Resize event');
   else Store.actions.updateTask(el.dataset.dragId,{startTime:hhmm(ns),durationMinutes:ne-ns},'Resize task');
 };
 document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);
-document.addEventListener('click',e=>{if(block){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('click',e=>{if(block&&e.target.closest('.x-block,[data-drop-time]')){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('scroll',e=>{if(e.target.id==='x-scroll')scroll=e.target.scrollTop},true);
 
 /* Sorting */
@@ -137,8 +145,10 @@ function sortDom(){
       const hide=cfg.done==='hide'&&!!item(c).completed&&S.ui.currentView!=='completed'&&!(S.ui.currentView==='tasks'&&S.ui.taskFilters.status==='completed');
       if(hide!==(c.style.display==='none'))c.style.display=hide?'none':'';
     });
+    const preferred=p.closest('[data-board-sort]')?.dataset.boardSort;
+    const order=preferred&&preferred!=='default'&&Object.hasOwn(cmp,preferred)?preferred:cfg.sort;
     const sorted=[...kids].sort((a,b)=>{const x=item(a),y=item(b);
-      return (cfg.done==='bottom'?!!x.completed-!!y.completed:0)||(cfg.sort==='default'?0:cmp[cfg.sort](x,y))});
+      return (cfg.done==='bottom'?!!x.completed-!!y.completed:0)||(order==='default'?0:cmp[order](x,y))});
     if(sorted.some((c,i)=>c!==kids[i])){const marks=kids.map(c=>{const m=document.createComment('');c.before(m);return m});sorted.forEach((c,i)=>marks[i].replaceWith(c))}
   });
 }
@@ -173,13 +183,11 @@ const wrap=document.createElement('div');wrap.style.cssText='position:fixed;righ
 wrap.innerHTML=`<div id="x-menu" hidden class="bg-notion-bg border border-notion-border rounded-xl p-3 text-xs space-y-2 shadow-lg overflow-y-auto" style="width:240px;max-height:65vh;margin-bottom:8px"></div><button id="x-view" class="bg-notion-bg border border-notion-border rounded-full px-3 py-2 text-xs shadow float-right">View</button>`;
 document.body.appendChild(wrap);
 const menu=wrap.firstChild;
-wrap.querySelector('#x-view').onclick=()=>{
-  menu.innerHTML=row('Open items as',sel('open',OPEN))+row('Sort',sel('sort',{default:'Default',manual:'Manual (drag)',date:'Date and time',priority:'Priority',title:'A–Z'}))+
+window.viewPrefs=()=>row('Open items as',sel('open',OPEN))+row('Sort',sel('sort',{default:'Default',manual:'Manual (drag)',date:'Date and time',priority:'Priority',title:'A–Z'}))+
   row('Completed tasks',sel('done',{bottom:'Move to bottom',hide:'Hide',keep:'Keep in place'}))+'<b>Calendar cards</b>'+row('Color by',sel('color',{item:'Item color',project:'Project',priority:'Priority',type:'Type'}))+row('Style',sel('fill',{soft:'Soft',solid:'Solid',outline:'Outline'}))+row('Density',sel('density',{comfortable:'Comfortable',compact:'Compact'}))+
   Object.entries({time:'Time',label:'Event label',desc:'Description',project:'Project',priority:'Priority'}).map(([k,l])=>box(`data-p="${k}"`,l,cfg[k])).join('')+
   '<b>Show panels</b>'+Object.entries({side:'Sidebar',cal:'Calendar panel',top:'Top bar (mobile)',bottom:'Bottom bar (mobile)'}).map(([k,l])=>box(`data-h="${k}"`,l,!cfg.hidden[k])).join('');
-  menu.hidden=!menu.hidden;
-};
+wrap.querySelector('#x-view').onclick=()=>Store.actions.setView('settings',{section:'views'});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.v)cfg[d.v]=t.value;else if(d.p)cfg[d.p]=t.checked;else if(d.h)cfg.hidden[d.h]=!t.checked;
@@ -207,7 +215,7 @@ function decorate(){
     const close=drawer.querySelector('button[data-action="close-drawer"]');
     if(close&&!drawer.querySelector('[data-v=open]'))close.insertAdjacentHTML('beforebegin',sel('open',OPEN));
     const pr=drawer.querySelector('[data-task-edit=priority]');
-    if(pr&&!drawer.querySelector('[data-x-color]'))pr.parentElement.insertAdjacentHTML('afterend',`<label class="flex items-center gap-2 text-xs my-2">Color <input type="color" data-x-color="${pr.dataset.id}" value="${find('task',pr.dataset.id)?.color||'#2383e2'}"></label>`);
+    if(pr&&!drawer.querySelector('[data-x-color]'))pr.parentElement.insertAdjacentHTML('afterend',`<div class="task-palette"><span>Color</span><div class="ev-colors">${TypesAndContracts.EVENT_PALETTE.map(c=>`<button type="button" title="${c.name}" aria-label="${c.name}" data-x-color="${pr.dataset.id}" data-tone="${c.hex}" aria-pressed="${TypesAndContracts.getSoftColorTokens(find('task',pr.dataset.id)?.color).hex===c.hex}" style="background:${c.soft}"></button>`).join('')}</div></div>`);
   }
   const sc=q('#x-scroll');if(sc&&!sc.dataset.ready){sc.dataset.ready=1;sc.scrollTop=scroll;requestAnimationFrame(()=>{if(sc.isConnected&&!sc.scrollTop)sc.scrollTop=scroll});const anchor=sc.querySelector("button[data-date='"+S.ui.calendarAnchorDate+"']");if(anchor&&!sc.scrollLeft)sc.scrollLeft=anchor.parentElement.offsetLeft-sc.clientWidth/2+48}
   document.querySelectorAll('.truncate[data-context-type]:not([data-painted])').forEach(c=>{const x=find(c.dataset.contextType,c.dataset.contextId);if(x){c.dataset.painted=1;c.style.cssText+=';'+paint(colorOf(c.dataset.contextType,x))}});

@@ -54,7 +54,7 @@ let pending='';
 ['createTask','createEvent'].forEach(name=>{
   const original=Store.actions[name].bind(Store.actions);
   Store.actions[name]=data=>{
-    const rep=pending;pending='';
+    const rep=data.repeat||pending;pending='';
     const before=new Set([...S.tasks,...S.events].map(x=>x.id));
     const out=original(data);
     const made=[...S.tasks,...S.events].find(x=>!before.has(x.id));
@@ -97,7 +97,7 @@ NaturalLanguageParser.parseQuickInput=(raw,projects,tags,ignored=[])=>{
     h=+h;if(/pm|tarde|noche/i.test(s||'')&&h<12)h+=12;return String(h).padStart(2,'0')+':'+(min||'00')});
   const r=parse(text.trim(),projects,tags,ignored);
   if(/\b(reuni[oó]n|llamada|cita|junta|almuerzo|cena|entrevista)\b/i.test(r.cleanTitle)&&r.startTime&&!skip.has('type'))r.suggestEvent=true;
-  if(rep){r.repeat=rep;pending=rep;r.tokens.push({key:'repeat',label:REP[rep]})}
+  if(rep){r.repeat=rep;r.tokens.push({key:'repeat',label:REP[rep]})}
   return r;
 };
 
@@ -116,10 +116,11 @@ function importFile(file){
     const d=JSON.parse(t);
     if(!['tasks','projects','events','categories','tags'].every(k=>Array.isArray(d[k]))||!d.preferences)throw 0;
     if(confirm('Replace everything here with this backup?'))replaceData(d);
-  }).catch(()=>alert('That file is not a valid Planify backup.'));
+  }).catch(()=>alert('That file is not a valid Daily Desk backup.'));
 }
+window.savedTheme=()=>get('planify_theme')||'system';
 const dark=matchMedia('(prefers-color-scheme: dark)');
-const theme=()=>{const m=get('planify_theme')||'system';document.documentElement.classList.toggle('dark',m==='dark'||(m==='system'&&dark.matches))};
+const theme=()=>{const m=get('planify_theme')||'system';const night=m==='dark'||(m==='system'&&dark.matches);document.documentElement.classList.toggle('dark',night);document.querySelector('meta[name=theme-color]').content=night?'#0a0a0a':'#ffffff'};
 dark.addEventListener('change',theme);theme();
 document.addEventListener('click',e=>{
   if(!e.target.closest('[data-theme-toggle]'))return;
@@ -147,9 +148,8 @@ function decorate(){
     const btn=(a,l)=>`<button type="button" data-x="${a}" class="${CTL}">${l}</button>`;
     reset.parentElement.insertAdjacentHTML('afterend',`<div id="x-settings" class="p-4 rounded-xl border border-notion-border space-y-3 text-xs">
       <div class="flex flex-wrap gap-2">${btn('export','Export backup')}${btn('import','Import backup')}${btn('blank','Start blank')}</div>
-      <label class="flex items-center gap-2">Theme ${select('data-x-theme',{system:'System',light:'Light',dark:'Dark'},get('planify_theme')||'system')}</label>
       <label class="flex items-center gap-2">Remind me ${select('data-x-remind',{'':'Off',0:'At the time',10:'10 min before',30:'30 min before',60:'1 hour before'},get('planify_remind'))}</label>
-      <p class="text-notion-muted">Reminders only arrive while Planify is open. Items without a time remind at 9:00.</p></div>`);
+      <p class="text-notion-muted">Reminders only arrive while Daily Desk is open. Items without a time remind at 9:00.</p></div>`);
   }
 }
 new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true});
