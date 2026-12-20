@@ -49,7 +49,7 @@ window.PLGrid=(state,days,today,events,tasks)=>{
     list.forEach(i=>{if(i.s>=max)flush();let c=ends.findIndex(v=>v<=i.s);if(c<0)c=ends.length;ends[c]=i.e;i.c=c;group.push(i);max=Math.max(max,i.e)});flush();
     const slots=Array.from({length:48},(_,i)=>`<div data-drop-date="${d.iso}" data-drop-time="${hhmm(i*30)}" style="height:${H/2}px" class="${i%2?'border-b border-notion-border/60':''}"></div>`).join('');
     const now=new Date(),line=d.iso===today?`<div style="position:absolute;left:0;right:0;top:${(now.getHours()*60+now.getMinutes())/60*H}px;border-top:2px solid #D9383A;z-index:15;pointer-events:none"></div>`:'';
-    return `<div class="relative border-l border-notion-border">${slots}${line}${list.map(i=>`<div ${attrs(i.k,i.x)} data-s="${i.s}" data-e="${i.e}" ${i.k==='task'?`title="${esc(i.x.title)}"`:''} class="x-block ${i.e-i.s<=35?'brief':''} absolute rounded-md border text-[11px] overflow-hidden cursor-pointer ${pad()}" style="top:${i.s/60*H}px;height:${Math.max(18,(i.e-i.s)/60*H-2)}px;left:${i.c/i.n*100}%;width:calc(${100/i.n}% - 3px);z-index:10;${paint(colorOf(i.k,i.x))}">${body(i.k,i.x)}<div class="x-rz" data-edge="s" style="top:0"></div><div class="x-rz" data-edge="e" style="bottom:0"></div></div>`).join('')}</div>`}).join('');
+    return `<div class="relative border-l border-notion-border">${slots}${line}${list.map(i=>`<div ${attrs(i.k,i.x)} data-s="${i.s}" data-e="${i.e}" ${i.k==='task'?`title="${esc(i.x.title)}"`:''} class="x-block ${i.e-i.s<=35?'brief':''} absolute rounded-md border text-[11px] overflow-hidden cursor-pointer ${pad()}" style="top:${i.s/60*H}px;height:${Math.max(18,(i.e-i.s)/60*H-2)}px;left:${i.c/i.n*100}%;width:calc(${100/i.n}% - 3px);z-index:10;${paint(colorOf(i.k,i.x))}">${body(i.k,i.x)}${i.k!=='event'||d.iso===i.x.date?'<div class="x-rz" data-edge="s" style="top:0"></div>':''}${i.k!=='event'||d.iso===(i.x.endDate||i.x.date)?'<div class="x-rz" data-edge="e" style="bottom:0"></div>':''}</div>`).join('')}</div>`}).join('');
   const hours=Array.from({length:24},(_,i)=>`<div style="height:${H}px" class="text-[10px] text-right pr-1 text-notion-muted">${C.formatTime(hhmm(i*60),state.preferences.timeFormat)}</div>`).join('');
   return `<div id="x-scroll" class="h-full overflow-auto"><div style="min-width:${52+days.length*82}px;width:100%"><div class="grid sticky top-0 bg-notion-bg border-b border-notion-border" style="${cols};z-index:20"><div class="all-day">All day</div>${head}</div><div class="grid" style="${cols}"><div>${hours}</div>${columns}</div></div></div>`;
 };
@@ -73,7 +73,7 @@ window.PLMonth=(state,anchor,today,events,tasks)=>{
   const when=x.allDay?'All day':x.startTime?time(x.startTime)+(full&&x.endTime?' – '+time(x.endTime):''):'Anytime';
   return `<div class="month-entry" ${attrs(k,x)} style="${paint(colorOf(k,x))}">
     ${k==='task'?`<input class="notion-checkbox" type="checkbox" aria-label="Toggle ${esc(x.title)}" data-action="toggle-task" data-id="${x.id}" ${x.completed?'checked':''}>`:''}
-    <span>${esc(x.title)}</span><small>${when}</small></div>`;
+    <span>${esc(x.title)}</span><small>${when}</small>${full&&k==='event'?durationGrip(x):''}</div>`;
  };
  if(!cells[35].isCurrentMonth)cells.splice(35);
  return `<div class="month-shell"><div class="month-grid">
@@ -96,36 +96,40 @@ window.PLRange=(state,mode,a,today,events,tasks)=>{
   const days=span(mode,a,state);if(mode==='ndays')return PLGrid(state,days,today,events,tasks);
   return `<div class="range-days h-full overflow-auto"><div class="grid" style="grid-template-columns:repeat(7,minmax(100px,1fr));grid-auto-rows:max-content;min-height:100%">${days.map(d=>{
     const items=[...events.filter(e=>C.includesDay(e,d.iso)).map(x=>['event',x]),...tasks.filter(t=>C.includesDay(t,d.iso)).map(x=>['task',x])].sort((p,q)=>Number(!!q[1].allDay)-Number(!!p[1].allDay)||(p[1].startTime||'').localeCompare(q[1].startTime||''));
-    return `<div data-drop-date="${d.iso}" class="border-r border-b border-notion-border p-1 space-y-1"><button data-action="cal-select-day" data-date="${d.iso}" class="text-xs ${d.iso===today?'font-bold text-notion-accent':'text-notion-muted'}">${C.parseISODate(d.iso).toLocaleDateString('en',{weekday:'short',day:'numeric'})}</button>${items.map(([k,x])=>`<div ${attrs(k,x)} class="rounded border text-[11px] cursor-pointer ${pad()}" style="${paint(colorOf(k,x))}">${body(k,x)}</div>`).join('')}</div>`}).join('')}</div></div>`;
+    return `<div data-drop-date="${d.iso}" class="border-r border-b border-notion-border p-1 space-y-1"><button data-action="cal-select-day" data-date="${d.iso}" class="text-xs ${d.iso===today?'font-bold text-notion-accent':'text-notion-muted'}">${C.parseISODate(d.iso).toLocaleDateString('en',{weekday:'short',day:'numeric'})}</button>${items.map(([k,x])=>`<div ${attrs(k,x)} class="rounded border text-[11px] cursor-pointer ${pad()}" style="${paint(colorOf(k,x))}">${body(k,x)}${k==='event'?durationGrip(x):''}</div>`).join('')}</div>`}).join('')}</div></div>`;
 };
 
 /* Resize events and tasks from either edge, 15-minute steps */
 let rz=null,block=false,scroll=7*H;
 document.addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.x-rz');if(!h||rz||e.button!==0)return;e.preventDefault();e.stopPropagation();
+  const h=e.target.closest('.x-rz,.card-duration');if(!h||rz||e.button!==0)return;e.preventDefault();e.stopPropagation();
   h.setPointerCapture(e.pointerId);
-  const el=h.parentElement;el.draggable=false;rz={el,pid:e.pointerId,original:el.style.cssText,edge:h.dataset.edge,y:e.clientY,s:+el.dataset.s,e:+el.dataset.e};rz.ns=rz.s;rz.ne=rz.e;
+  const el=h.parentElement,card=h.classList.contains('card-duration');
+  const event=card?find('event',el.dataset.id):null;
+  if(card&&!event)return;
+  el.draggable=false;rz={card,el,pid:e.pointerId,original:el.style.cssText,edge:h.dataset.edge||'e',y:e.clientY,s:card?C.timeToMinutes(event.startTime):+el.dataset.s,e:card?C.timeToMinutes(event.endTime):+el.dataset.e};rz.ns=rz.s;rz.ne=rz.e;
 },true);
 document.addEventListener('pointermove',e=>{
   if(!rz||rz.pid!==e.pointerId)return;const d=Math.round((e.clientY-rz.y)/H*4)*15;
-  if(rz.edge==='s')rz.ns=Math.max(0,Math.min(rz.s+d,rz.e-15));else rz.ne=Math.min(1425,Math.max(rz.e+d,rz.s+15));
-  rz.el.style.top=rz.ns/60*H+'px';rz.el.style.height=(rz.ne-rz.ns)/60*H-2+'px';rz.el.title=hhmm(rz.ns)+' – '+hhmm(rz.ne);
+  if(rz.edge==='s')rz.ns=Math.max(0,Math.min(rz.s+d,rz.e-15));else rz.ne=Math.min(1439,Math.max(rz.e+d,rz.card?0:rz.s+15));
+  if(rz.card){const evt=find('event',rz.el.dataset.id);if(!evt.endDate||evt.date===evt.endDate)rz.ne=Math.max(rz.ne,Math.min(1439,rz.s+15))}
+  if(!rz.card){rz.el.style.top=rz.ns/60*H+'px';rz.el.style.height=(rz.ne-rz.ns)/60*H-2+'px'}rz.el.title=hhmm(rz.ns)+' – '+hhmm(rz.ne);
   let tip=document.getElementById('resize-tip');
   if(!tip){tip=document.createElement('output');tip.id='resize-tip';document.body.append(tip)}
   tip.textContent=rz.el.title;tip.style.top=Math.max(4,e.clientY-68)+'px';tip.style.left=Math.min(innerWidth-135,Math.max(6,e.clientX-130))+'px';
 });
 const stop=ev=>{
   if(!rz||ev.pointerId!==rz.pid)return;
-  const {el,ns,ne,s,e,original}=rz;rz=null;el.style.cssText=original;el.removeAttribute('title');
+  const {card,el,ns,ne,s,e,original}=rz;rz=null;el.style.cssText=original;el.removeAttribute('title');
   document.getElementById('resize-tip')?.remove();
   if(ev.type==='pointercancel')return;
   if(ns===s&&ne===e)return;
-  block=ev.pointerType!=='touch';setTimeout(()=>block=false,90);
-  if(el.dataset.dragType==='event')Store.actions.updateEvent(el.dataset.dragId,{startTime:hhmm(ns),endTime:hhmm(ne)},'Resize event');
+  block=true;setTimeout(()=>block=false,90);
+  if(card||el.dataset.dragType==='event')Store.actions.updateEvent(el.dataset.dragId||el.dataset.id,ns!==s?{startTime:hhmm(ns)}:{endTime:hhmm(ne)},'Resize event');
   else Store.actions.updateTask(el.dataset.dragId,{startTime:hhmm(ns),durationMinutes:ne-ns},'Resize task');
 };
 document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);
-document.addEventListener('click',e=>{if(block&&e.target.closest('.x-block,[data-drop-time]')){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('click',e=>{if(block&&e.target.closest('.x-block,[data-action=open-event],[data-drop-time]')){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('scroll',e=>{if(e.target.id==='x-scroll')scroll=e.target.scrollTop},true);
 
 /* Sorting */

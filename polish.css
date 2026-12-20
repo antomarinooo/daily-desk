@@ -191,3 +191,23 @@ desk-sync[data-status=loading]{border:2px solid #aaa;border-top-color:#222;borde
 @media(max-width:600px){#account-panel[open]{margin:auto 0 0;width:100%;max-width:100%;inset-inline:0}}
 desk-sync[role=button]{cursor:pointer}
 @media(max-width:600px){#app header desk-sync{width:18px;flex-shrink:0}#app header desk-sync[data-status=loading]{width:14px}}
+
+.desk-dialog{margin:auto;inset:0;width:min(360px,calc(100vw - 24px));max-height:85dvh;overflow:auto;border:1px solid #ddd;border-radius:12px;background:#fefefe;color:#222;padding:18px;font:inherit;font-size:14px}.desk-dialog::backdrop{background:#0005}
+.desk-dialog h2{font-size:18px;font-weight:650;margin-bottom:12px}.desk-dialog footer{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.desk-dialog form>label{display:grid;gap:3px;margin:8px 0}
+.desk-dialog :is(button,select,input:not([type=checkbox])){border:1px solid #9997;border-radius:6px;padding:5px 8px;color:inherit;background:transparent;font:inherit}.desk-dialog fieldset{display:flex;gap:8px;flex-wrap:wrap}.desk-dialog fieldset label{display:flex;gap:3px;align-items:center}
+html.dark .desk-dialog{color-scheme:dark;background:#161616;color:#eee;border-color:#444}
+.card-duration{display:none}
+@media(pointer:coarse),(max-width:767px){
+ #app [data-day-strip]{justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;touch-action:pan-x}
+ #app [data-day-strip]>button{flex:0 0 calc((100% - 18px)/7);scroll-snap-align:center}
+ #app :has(>.card-duration){position:relative;padding-right:30px}
+ #app .card-duration{position:absolute;display:grid;place-items:center;right:0;bottom:0;width:30px;height:min(28px,100%);touch-action:none;user-select:none}
+ .card-duration:after{content:"";width:13px;height:3px;border-radius:3px;background:currentColor;opacity:.55}
+ html.dark{background-color:#0a0a0a!important;overscroll-behavior:none}
+ html.dark body{margin:0}#app>nav.fixed{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+}
+@media(max-width:767px){
+ html.dark body{filter:none;background:#0a0a0a;color-scheme:dark}
+ html.dark body>:not(dialog):not(script):not(style){filter:invert(.96) hue-rotate(180deg);color-scheme:light}
+ html.dark body>#app{background:#fff}
+}

@@ -9,6 +9,18 @@ const commit=()=>{Services.repository.saveSnapshot(snapshot());AppShell.renderAp
 
 /* ---------- Recurrence ---------- */
 function step(iso,rep,anchor){
+  if(rep?.startsWith('custom:')){
+    const [,weeks,days,anchorDate,until]=rep.split(':');
+    const anchorDay=(C.parseISODate(anchorDate).getDay()+6)%7;
+    const monday=C.addDays(anchorDate,-anchorDay);
+    for(let offset=1;offset<=7*Number(weeks)+7;offset++){
+      const next=C.addDays(iso,offset);
+      if(until && next>until)break;
+      const week=Math.floor((Date.parse(next)-Date.parse(monday))/604800000);
+      if(week%Number(weeks)===0 && days.includes(String(C.parseISODate(next).getDay())))return next;
+    }
+    return '9999-12-31';
+  }
   if(rep!=='monthly')return C.addDays(iso,rep==='daily'?1:7);
   const d=C.parseISODate(iso),y=d.getFullYear(),m=d.getMonth()+1;
   return C.toISODate(new Date(y,m,Math.min(anchor||d.getDate(),new Date(y,m+1,0).getDate())));
@@ -52,6 +64,42 @@ function setRepeat(kind,id,value){
     item.repeat=value;
   }
   recur();commit();
+}
+const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+window.repeatLabel=rule=>{
+  const [,weeks,days,,until]=rule.split(':');
+  return 'Every '+(weeks==='1'?'week':weeks+' weeks')+' on '+[...days].map(d=>weekdays[d]).join(', ')+(until?' until '+until:'');
+};
+const schedule=document.createElement('dialog');
+schedule.className='desk-dialog';schedule.setAttribute('aria-label','Custom repeat');
+schedule.innerHTML=`<h2>Repeat event</h2><form><label>Every (weeks)<input name="weeks" type="number" min="1" max="52" required></label>
+  <fieldset><legend>Repeat on</legend>${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="day" value="${d}">${weekdays[d]}</label>`).join('')}</fieldset>
+  <label>Until (optional)<input type="date" name="until"></label><p role="status"></p><footer><button type="button">Cancel</button><button>Apply</button></footer></form>`;
+document.body.append(schedule);
+function chooseRepeat(select){
+  const event=S.events.find(x=>x.id===select.dataset.id);
+  const prior=event?.repeat||select.dataset.saved||'';
+  const start=event?.date||select.form?.elements.date?.value||C.getTodayISO();
+  const [,weeks,days,,until]=prior.split(':');
+  select.value=prior;
+  const form=schedule.querySelector('form'),{weeks:interval,until:end}=form.elements;
+  interval.value=weeks||1;end.value=until||'';end.min=start;
+  form.querySelector('p').textContent='';
+  form.querySelectorAll('[name=day]').forEach(el=>el.checked=(days||String(C.parseISODate(start).getDay())).includes(el.value));
+  form.querySelector('[type=button]').onclick=()=>schedule.close();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const selected=new FormData(form).getAll('day').join('');
+    if(!selected){form.querySelector('p').textContent='Choose at least one weekday.';return}
+    const rule=['custom',interval.value,selected,start,end.value].join(':');
+    schedule.close();
+    if(event)setRepeat('event',event.id,rule);
+    else{
+      for(const option of Array.from(select.options))if(option.value.startsWith('custom:'))option.remove();
+      select.add(new Option(repeatLabel(rule),rule));select.value=select.dataset.saved=rule;
+    }
+  };
+  schedule.showModal();
 }
 let pending='';
 ['createTask','createEvent'].forEach(name=>{
@@ -158,6 +206,8 @@ function decorate(){
 new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('change',e=>{
   const t=e.target;
+  if((t.dataset.xRepeat==='event'||t.name==='repeat') && t.value==='custom'){chooseRepeat(t);return}
+  if(t.name==='repeat')t.dataset.saved=t.value;
   if(t.dataset.xRepeat)setRepeat(t.dataset.xRepeat,t.dataset.id,t.value);
   if(t.hasAttribute('data-x-theme')){put('planify_theme',t.value);theme()}
   if(t.hasAttribute('data-x-remind')){
@@ -214,7 +264,7 @@ setInterval(remind,30000);
   function move(p){point={x:p.clientX,y:p.clientY}}
   function arm(e,p,touch){
     const el=e.target.closest('[data-drag-type]');
-    if(!el||e.target.closest('input,textarea,select,.x-rz,.x-grip,button:not([data-drag-type],.card-open)'))return;
+    if(!el||e.target.closest('input,textarea,select,.card-duration,.x-rz,.x-grip,button:not([data-drag-type],.card-open)'))return;
     move(p);
     pending={el,...point,touch};
     if(touch)timer=setTimeout(begin,460);

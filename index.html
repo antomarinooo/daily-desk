@@ -272,7 +272,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         PRIORITY_META,
         PROJECT_COLORS,
         PROJECT_ICONS,
-        EVENT_STREAMS,
+        get EVENT_STREAMS(){return Store.state.preferences.calendars || EVENT_STREAMS},
         getSoftColorTokens, EVENT_PALETTE,
         IWorkspaceRepository,
         ICalendarSyncService,
@@ -1602,7 +1602,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         },
 
         toggleCalendarStream(streamKey) {
-          state.ui.visibleCalendarStreams[streamKey] = !state.ui.visibleCalendarStreams[streamKey];
+          state.ui.visibleCalendarStreams[streamKey] = state.ui.visibleCalendarStreams[streamKey]===false;
           notify(false);
         },
 
@@ -2200,6 +2200,10 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
      * MODULE 8: UI HELPERS & ESCAPING
      * ============================================================================
      */
+    function durationGrip(event){
+      return event && !event.allDay && event.startTime && event.endTime
+        ? '<span class="card-duration" aria-hidden="true" title="Drag to change duration"></span>' : '';
+    }
     function esc(str) {
       if (str === null || str === undefined) return '';
       return String(str)
@@ -2627,7 +2631,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                             ${evt.allDay ? 'All day' : `${CalendarLogic.formatTime(evt.startTime, state.preferences.timeFormat)} – ${CalendarLogic.formatTime(evt.endTime, state.preferences.timeFormat)}`}
                           </div>
                         </div>
-                        <span class="text-notion-muted shrink-0">${icon('chevron-right', 'w-4 h-4')}</span>
+                        <span class="text-notion-muted shrink-0">${icon('chevron-right', 'w-4 h-4')}</span>${durationGrip(evt)}
                       </div>
                     `;
                   }).join('')}
@@ -2738,7 +2742,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                                   class="ui-interactive inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border text-notion-text">
                             <span class="w-2 h-2 rounded-full" style="background-color: ${evt.color};"></span>
                             <span class="font-medium">${evt.allDay ? 'All day' : CalendarLogic.formatTime(evt.startTime, state.preferences.timeFormat)}</span>
-                            <span>${esc(evt.title)}</span>
+                            <span>${esc(evt.title)}</span>${durationGrip(evt)}
                           </button>
                         `;
                       }).join('')}
@@ -2838,7 +2842,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
               <!-- My Calendars Filter Checkboxes -->
               <div class="pt-4 border-t border-notion-border">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-notion-muted mb-2.5">My Calendars</div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-notion-muted mb-2.5">My Calendars <button type="button" data-manage-calendars>Edit</button></div>
                 <div class="space-y-1.5 text-xs">
                   <label class="flex items-center justify-between p-2 rounded-lg border border-notion-border bg-notion-bg cursor-pointer">
                     <span class="flex items-center gap-2">
@@ -2850,8 +2854,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   ${TypesAndContracts.EVENT_STREAMS.map((st) => `
                     <label class="flex items-center justify-between p-2 rounded-lg border border-notion-border bg-notion-bg cursor-pointer">
                       <span class="flex items-center gap-2">
-                        <input type="checkbox" class="notion-checkbox !w-3.5 !h-3.5" ${streams[st.id] ? 'checked' : ''} data-action="toggle-cal-stream" data-stream="${st.id}" />
-                        <span class="text-notion-text font-medium">${st.label}</span>
+                        <input type="checkbox" class="notion-checkbox !w-3.5 !h-3.5" ${streams[st.id]!==false ? 'checked' : ''} data-action="toggle-cal-stream" data-stream="${st.id}" />
+                        <span class="text-notion-text font-medium">${esc(st.label)}</span>
                       </span>
                       <span class="w-2 h-2 rounded-full" style="background-color: ${st.color};"></span>
                     </label>
@@ -2908,13 +2912,13 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               </div>
 
               <!-- Mobile Day Strip -->
-              <div data-day-strip class="md:hidden px-3 py-2 border-b border-notion-border bg-notion-subtle/60 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar shrink-0">
-                ${weekDays.map((d) => {
+              <desk-day-strip data-day-strip class="md:hidden px-3 py-2 border-b border-notion-border bg-notion-subtle/60 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar shrink-0">
+                ${[-7,0,7].flatMap(offset=>CalendarLogic.getWeekDays(CalendarLogic.addDays(anchorISO,offset),state.preferences.weekStartsOn)).map((d) => {
                   const isSelected = d.iso === anchorISO;
                   const isToday = d.iso === todayISO;
                   return `
                     <button
-                      data-action="cal-pick-anchor"
+                      aria-current="${isSelected?'date':'false'}" data-action="cal-pick-anchor"
                       data-date="${d.iso}"
                       class="ui-interactive flex flex-col items-center justify-center min-w-[42px] py-1.5 rounded-xl text-xs
                         ${isSelected ? 'bg-[#1F1F1D] text-white font-semibold' : isToday ? 'bg-notion-accentSoft text-notion-accent font-semibold' : 'text-notion-text'}"
@@ -2924,7 +2928,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                     </button>
                   `;
                 }).join('')}
-              </div>
+              </desk-day-strip>
 
               <!-- Active Calendar Mode Content -->
               <div class="flex-1 overflow-y-auto relative">
@@ -2985,7 +2989,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                             <div data-action="open-event" tabindex="0" data-id="${evt.id}" data-context-type="event" data-context-id="${evt.id}"
                                  style="background-color: ${palette.soft}; color: ${palette.ink}; border-color: ${palette.border};"
                                  class="ui-interactive flex items-center justify-between p-2.5 rounded-lg border cursor-pointer">
-                              <strong>${esc(evt.title)}</strong>
+                              <strong>${esc(evt.title)}</strong>${durationGrip(evt)}
                               <span>${evt.allDay ? 'All day' : `${CalendarLogic.formatTime(evt.startTime,state.preferences.timeFormat)} – ${CalendarLogic.formatTime(evt.endTime,state.preferences.timeFormat)}`}</span>
                             </div>
                           `;
@@ -3525,8 +3529,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             <section class="sync-settings">
               <div><h2>${icon('calendar-sync')} Google Calendar</h2><span id="gc-state">Disconnected</span></div>
               <p>Edits sync automatically while connected. Remote updates are checked every minute and when you return. Manage recurring series in Google Calendar.</p>
-              <label>Google calendar<select id="gc-calendar" disabled></select></label>
-              <label>Daily Desk calendar<select id="gc-stream">${TypesAndContracts.EVENT_STREAMS.map(st=>`<option value="${st.id}">${esc(st.label)}</option>`).join('')}</select></label>
+              <button type="button" data-manage-calendars>Manage calendars</button><label>Google destination for the first calendar<select id="gc-calendar" disabled></select></label>
+              <label>First Daily Desk calendar<select id="gc-stream">${TypesAndContracts.EVENT_STREAMS.map(st=>`<option value="${st.id}">${esc(st.label)}</option>`).join('')}</select></label>
               <div><button id="gc-connect">Connect Google Calendar</button><button id="gc-run" hidden>Start sync</button><button id="gc-stop" hidden>Disconnect</button></div>
               <small id="gc-message" role="status"></small>
             </section>
@@ -3706,7 +3710,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         const id=esc(evt.id);
         const attr=k=>edit?`data-event-edit="${k}" data-id="${id}"`:`name="${k}"`;
         const options=(list,current)=>list.map(([value,label])=>`<option value="${esc(value)}" ${value===current?'selected':''}>${esc(label)}</option>`).join('');
-        const repeats=[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']];
+        const repeats=[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month'],...(evt.repeat?.startsWith('custom:')?[[evt.repeat,window.repeatLabel(evt.repeat)]]:[]),['custom','Custom schedule…']];
         const palette=TypesAndContracts.EVENT_PALETTE;
         const color=TypesAndContracts.getSoftColorTokens(evt.color).hex;
         const projects=[['','None'],...state.projects.filter(p=>p.status!=='archived'||p.id===evt.projectId).map(p=>[p.id,p.name])];
@@ -5330,7 +5334,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 <script src="extras.js"></script>
 <script src="views.js"></script>
 <script src="features.js"></script>
-<script src="more.js"></script><script src="polish.js"></script><script src="calendar-sync.js"></script>
+<script src="more.js"></script><script src="polish.js"></script><script src="calendar-tools.js"></script><script src="calendar-sync.js"></script>
 <script type="module" src="account.js"></script>
 </body>
 </html>

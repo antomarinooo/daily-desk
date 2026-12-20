@@ -6,7 +6,7 @@
   const today = CalendarLogic.toISODate;
   const clock = d => [d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
   let token='', calendars=[], calendar='', stream='work', active=false, busy=false, message='', auth;
-  const profileKey=()=>'dailyDesk.google.'+JSON.stringify([calendar,stream]);
+  const profileKey=(calendar,stream)=>'dailyDesk.google.'+JSON.stringify([calendar,stream]);
   const localData=e=>({title:e.title,description:e.description||'',date:e.date,allDay:!!e.allDay,startTime:e.allDay?'':e.startTime,endTime:e.allDay?'':e.endTime,...(e.endDate>e.date?{endDate:e.endDate}:{})});
   function remoteData(e){
     if(e.status==='cancelled'||e.recurrence||e.recurringEventId||!e.start||!e.end||e.eventType&&e.eventType!=='default')return null;
@@ -39,12 +39,24 @@
   customElements.define('desk-sync',class extends HTMLElement {
     connectedCallback(){
       this.setAttribute('role','button');this.tabIndex=0;
-      this.onclick=()=>Store.actions.setView('settings',{section:'integrations'});
+      this.setAttribute('aria-haspopup','dialog');this.onclick=()=>openStatus();
       this.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.click()}};
       indicator(this);
     }
   });
+  const popup=document.createElement('dialog');
+  popup.className='desk-dialog';popup.setAttribute('aria-label','Calendar sync');
+  popup.innerHTML='<h2>Calendar sync</h2><p role="status"></p><footer><button data-now>Sync now</button><button data-manage-calendars>Calendars</button><button data-settings>Settings</button><button data-close>Close</button></footer>';
+  document.body.append(popup);
+  function openStatus(){draw();popup.showModal()}
+  popup.onclick=e=>{
+    if(e.target.hasAttribute('data-now'))sync();
+    if(e.target.hasAttribute('data-close'))popup.close();
+    if(e.target.hasAttribute('data-settings')){popup.close();Store.actions.setView('settings',{section:'integrations'})}
+  };
   function draw(){
+    popup.querySelector('p').textContent=busy||queued?'Syncing calendars…':message||(active?'Automatic sync active':'Google Calendar is disconnected.');
+    popup.querySelector('[data-now]').disabled=!active||busy;
     document.querySelectorAll('desk-sync').forEach(indicator);
     const q=id=>document.getElementById('gc-'+id);
     if(!q('state'))return;
@@ -55,13 +67,13 @@
     q('stop').hidden=!token;q('stop').disabled=busy;q('message').textContent=message;
   }
   function persist(){const {version,tasks,events,projects,tags,categories,preferences}=state;Services.repository.saveSnapshot({version,tasks,events,projects,tags,categories,preferences});AppShell.renderApp(state)}
-  async function reconcile(){
-    const key=profileKey(),links=JSON.parse(localStorage.getItem(key)||'{}'),save=()=>localStorage.setItem(key,JSON.stringify(links));
+  async function reconcile(calendar,stream){
+    const key=profileKey(calendar,stream),links=JSON.parse(localStorage.getItem(key)||'{}'),save=()=>localStorage.setItem(key,JSON.stringify(links));
     const path='/calendars/'+encodeURIComponent(calendar)+'/events';
     const remote=new Map((await pages(path+'?maxResults=2500&showDeleted=false')).map(e=>[e.id,e]));
     const pending=new Set(remote.keys());
     for(const [id,link] of Object.entries(links)){
-      const e=state.events.find(x=>x.id===id),g=remote.get(link.id),url=path+'/'+encodeURIComponent(link.id);
+      const e=state.events.find(x=>x.id===id&&x.stream===stream),g=remote.get(link.id),url=path+'/'+encodeURIComponent(link.id);
       pending.delete(link.id);
       if(g&&!remoteData(g))continue;
       const data=e&&JSON.stringify(localData(e)),localChanged=data!==link.data;
@@ -81,7 +93,7 @@
       const g=remote.get(rid),data=remoteData(g);if(!data)continue;
       const id='gc-'+crypto.randomUUID();state.events.push({...data,id,stream,color:'#64A9DF',source:'google',projectId:null});links[id]={id:rid,etag:g.etag,data:JSON.stringify(data)};persist();save();
     }
-    for(const e of state.events.filter(e=>e.stream===stream&&!e.repeat&&!e.seriesId)){
+    for(const e of state.events.filter(e=>e.stream===stream)){
       if(links[e.id]&&!links[e.id].pending)continue;
       const link=links[e.id]||{id:crypto.randomUUID().replaceAll('-',''),pending:true};links[e.id]=link;save();
       const data=JSON.stringify(localData(e)),g=await api(path,'POST',{id:link.id,...payload(e)});
@@ -89,9 +101,34 @@
     }
     message='Last synced '+new Date().toLocaleTimeString();
   }
+  async function reconcileAll(){
+    const owner=calendars.find(c=>c.primary)?.id;
+    if(!owner)throw Error('Reconnect to identify the Google account.');
+    const key='dd.google.maps.'+owner;
+    const mappings=JSON.parse(localStorage.getItem(key)||'{}');
+    if(!mappings[stream] && Object.values(mappings).some(pair=>pair.id===calendar))
+      throw Error('This Google calendar is already linked to another Daily Desk calendar.');
+    mappings[stream] ||= {id:calendar,managed:false};
+    for(const local of TypesAndContracts.EVENT_STREAMS){
+      let map=mappings[local.id];
+      if(!map){
+        const marker='Daily Desk calendar: '+local.id;
+        const existing=(await pages('/users/me/calendarList?minAccessRole=owner')).find(c=>c.description===marker);
+        const remote=existing || await api('/calendars','POST',{summary:local.label,description:marker});
+        map=mappings[local.id]={id:remote.id,managed:true,label:local.label};
+        localStorage.setItem(key,JSON.stringify(mappings));
+      }
+      if(map.managed && map.label!==local.label){
+        await api('/calendars/'+encodeURIComponent(map.id),'PATCH',{summary:local.label});
+        map.label=local.label;
+      }
+      localStorage.setItem(key,JSON.stringify(mappings));
+      await reconcile(map.id,local.id);
+    }
+  }
   async function sync(){
     if(!active||!token)return;if(busy){queued=true;return} queued=false;busy=true;failed=false;draw();
-    try{if(navigator.locks)await navigator.locks.request('dailyDesk.google.sync',reconcile);else await reconcile();lastSuccess=true}
+    try{if(navigator.locks)await navigator.locks.request('dailyDesk.google.sync',reconcileAll);else await reconcileAll();lastSuccess=true}
     catch(err){failed=true;message=err.message}finally{busy=false;if(queued&&active)schedule();else queued=false;draw()}
   }
   document.addEventListener('change',e=>{if(e.target.id==='gc-calendar')calendar=e.target.value;if(e.target.id==='gc-stream')stream=e.target.value});
@@ -99,15 +136,19 @@
     if(e.target.id==='gc-stop'){active=false;queued=false;failed=false;localStorage.removeItem('dd.google.auto');google.accounts.oauth2.revoke(token,()=>{});token='';calendars=[];message='Disconnected';draw()}
     if(e.target.id==='gc-run'){
       if(!calendar)return;
-      if(!active&&!confirm('Synchronize '+state.events.filter(x=>x.stream===stream&&!x.repeat&&!x.seriesId).length+' local events (including any samples) with '+calendars.find(c=>c.id===calendar).summary+'? Subsequent edits and deletions sync both ways.'))return;
-      active=true;localStorage.setItem('dd.google.auto',JSON.stringify({calendar,stream}));await sync();
+      if((!active||!localStorage.getItem('dd.google.all.'+calendar))&&!confirm('Sync all Daily Desk calendars? The selected pair stays linked. Other calendars will be created in Google. Existing events and subsequent edits and deletions sync both ways.'))return;
+      localStorage.setItem('dd.google.all.'+calendar,'yes');active=true;localStorage.setItem('dd.google.auto',JSON.stringify({calendar,stream}));await sync();
     }
     if(e.target.id!=='gc-connect')return;
     if(location.origin!==authorizedOrigin){message='Open Daily Desk at '+authorizedOrigin+' to connect Google.';draw();return}
     try{
       if(!window.google?.accounts?.oauth2){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=resolve;s.onerror=()=>reject(Error('Google sign-in could not load.'));document.head.append(s)});message='Google sign-in ready. Click Connect to authorize.';draw();return}
-      auth=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.owned',callback:async r=>{
-        try{if(r.error)throw Error(r.error);token=r.access_token;calendars=await pages('/users/me/calendarList?minAccessRole=owner');calendar=(calendars.find(c=>c.primary)||calendars[0])?.id||'';const saved=JSON.parse(localStorage.getItem('dd.google.auto')||'null');if(saved&&calendars.some(c=>c.id===saved.calendar)){calendar=saved.calendar;stream=saved.stream;active=true;await sync()}else message='Choose calendars and start sync.'}catch(err){token='';message=err.message}draw()
+      auth=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/calendar.app.created',callback:async r=>{
+        try{if(r.error)throw Error(r.error);token=r.access_token;calendars=await pages('/users/me/calendarList?minAccessRole=owner');calendar=(calendars.find(c=>c.primary)||calendars[0])?.id||'';const saved=JSON.parse(localStorage.getItem('dd.google.auto')||'null');if(saved&&calendars.some(c=>c.id===saved.calendar)){
+          calendar=saved.calendar;stream=saved.stream;
+          if(localStorage.getItem('dd.google.all.'+calendar)){active=true;await sync()}
+          else message='Your existing pair is selected. Start sync to include all calendars.';
+        }else message='Choose the first calendar pair and start sync.'}catch(err){token='';message=err.message}draw()
       }});auth.requestAccessToken();
     }catch(err){message=err.message;draw()}
   });
@@ -115,7 +156,7 @@
     if(!active)return;
     queued=true;draw();clearTimeout(timer);timer=setTimeout(sync,500);
   }
-  const signature=()=>JSON.stringify(state.events.map(e=>[e.id,e.stream,localData(e)]));
+  const signature=()=>JSON.stringify([TypesAndContracts.EVENT_STREAMS,state.events.map(e=>[e.id,e.stream,localData(e)])]);
   let previous=signature();
   function observe(){const current=signature();if(current!==previous){previous=current;schedule()}draw()}
   const originalSave=Services.repository.saveSnapshot.bind(Services.repository);
