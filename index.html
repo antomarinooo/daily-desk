@@ -3507,7 +3507,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       function renderSettingsView(state) {
         const tab=state.ui.section||'general',prefs=state.preferences;
         const label=prefs.displayName||'Local profile';
-        const profile=`<section class="prefs-box"><div class="profile-id"><b>${esc(Array.from(label)[0].toUpperCase())}</b><div><h2>${esc(label)}</h2><p>Local profile · This device</p></div></div>
+        const profile=`<daily-desk-account></daily-desk-account><section class="prefs-box"><div class="profile-id"><b>${esc(Array.from(label)[0].toUpperCase())}</b><div><h2>${esc(label)}</h2><p>Local profile · This device</p></div></div>
           <form id="local-profile"><label>Display name<input name="displayName" maxlength="60" value="${esc(prefs.displayName||'')}" required></label>
           <label>Email (optional)<input name="profileEmail" type="email" value="${esc(prefs.profileEmail||'')}"></label>
           <button type="submit">Save profile</button></form></section>`;
@@ -5285,5 +5285,6 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 <script src="views.js"></script>
 <script src="features.js"></script>
 <script src="more.js"></script><script src="polish.js"></script><script src="calendar-sync.js"></script>
+<script type="module" src="account.js"></script>
 </body>
 </html>
