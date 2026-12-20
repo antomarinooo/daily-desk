@@ -175,3 +175,19 @@ html.dark #focus-space .focus-primary{background:#eee;color:#171717}
 @media(max-width:650px){.focus-layout{grid-template-columns:1fr}.focus-clock{min-height:185px}#focus-space{padding:14px}}
 .task-finish-mark{position:fixed;pointer-events:none;z-index:100;border:1px solid currentColor;border-radius:5px;animation:task-finish 260ms ease-out both}
 @keyframes task-finish{from{opacity:.42;transform:scale(.94)}to{opacity:0;transform:scale(1.32)}}
+
+desk-sync{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;color:#767676;font-size:14px;line-height:1}
+.rail desk-sync{align-self:flex-start;margin:4px 12px}
+desk-sync[data-status=loading]{border:2px solid #aaa;border-top-color:#222;border-radius:50%;width:14px;height:14px;margin-inline:4px;font-size:0;animation:desk-spin .85s linear infinite}
+@keyframes desk-spin{to{transform:rotate(1turn)}}
+#app main[data-view=upcoming] [data-task-row]:not(.bulk-selected-row){background:transparent;border-color:transparent;padding:5px}
+#app main[data-view=projects] .divide-y>[data-task-row]{border:0;border-radius:0;background:transparent}
+#app main[data-view=projects] .divide-y>[data-task-row]+[data-task-row]{border-top:1px solid #ededed}
+#app .ev-date,#app .ev-date:has(.ev-time[hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app .ev-date>label,#app .ev-date>label:first-child{grid-column:auto;min-width:0}
+#app .event-fields input:is([type=date],[type=time]){box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;appearance:none}
+#app .ev-colors{flex-wrap:wrap}
+@media(prefers-reduced-motion:no-preference){dialog[open],.quick-dialog>form{animation:desk-appear .17s ease-out both}@keyframes desk-appear{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:none}}}
+@media(max-width:600px){#account-panel[open]{margin:auto 0 0;width:100%;max-width:100%;inset-inline:0}}
+desk-sync[role=button]{cursor:pointer}
+@media(max-width:600px){#app header desk-sync{width:18px;flex-shrink:0}#app header desk-sync[data-status=loading]{width:14px}}

@@ -53,7 +53,7 @@
  window.boardControls=(id,p,stages)=>`<details class="board-config" data-project-board="${id}"><summary>${icon('sliders-horizontal')} Customize board</summary>
   <div class="board-controls"><label>Order<select data-board="sort">${Object.entries({default:'Workspace',date:'Due date',priority:'Priority',title:'Title'}).map(([k,l])=>`<option value="${k}" ${p.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>
   ${Object.entries({compact:'Compact cards',neutral:'Neutral labels',notes:'Descriptions',dates:'Dates',flags:'Priorities',done:'Completed column'}).map(([k,l])=>`<label><input type="checkbox" data-board="${k}" ${p[k]?'checked':''}>${l}</label>`).join('')}</div>
-  <form class="column-names">${stages.map(([k,l])=>`<label>${l}<input name="${k}" maxlength="24" placeholder="${l}" value="${esc(p.names?.[k]||'')}"></label>`).join('')}
+  <form class="column-names">${stages.map(([k,l])=>`<label>${l}<input name="${k}" maxlength="24" placeholder="${l}" value="${esc(p.names?.[k]||'')}"><input aria-label="${l} color" type="color" name="color-${k}" value="${esc(p.colors?.[k]||'#e9e9ed')}"></label>`).join('')}
    <div><button type="submit">Save column names</button><button type="button" data-reset-board>Reset board style</button></div>
   </form></details>`;
  function saveBoard(id,p){
@@ -64,10 +64,13 @@
    if(!e.target.matches('.column-names'))return;
    e.preventDefault();
    const id=e.target.closest('[data-project-board]').dataset.projectBoard;
-   const names=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v.trim()]));
-   saveBoard(id,{...boardPrefs(id),names});Store.showToast('Column names saved');
+   const names={}, colors={};
+   for(const [k,v] of new FormData(e.target)){if(k.startsWith('color-'))colors[k.slice(6)]=v;else names[k]=v.trim()}
+   saveBoard(id,{...boardPrefs(id),names,colors});Store.showToast('Column names saved');
  });
  document.addEventListener('click',e=>{
+   const lane=e.target.closest('[data-edit-lane]');
+   if(lane){const details=document.querySelector('.board-config');details.open=true;const field=details.querySelector('.column-names').elements[lane.dataset.editLane];field.focus();field.select()}
    if(e.target.matches('[data-reset-board]'))saveBoard(e.target.closest('[data-project-board]').dataset.projectBoard,{});
  });
  document.addEventListener('change',e=>{
@@ -89,8 +92,8 @@
        const year=+y||d.getFullYear(),iso=date(year,+m-1,+n),use=!y&&iso<today?year+1:year;
        const out=date(use,+m-1,+n);return out===use+'-'+pad(+m)+'-'+pad(+n)?out:full;
      };
-     s=s.replace(/\b(?:para |el )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/i,exact)
-       .replace(/\b(?:el )?(\d{1,2}) de ([a-z]+)(?: de (\d{4}))?\b/i,(m,n,mon,y)=>months.includes(mon.toLowerCase())?exact(m,n,months.indexOf(mon.toLowerCase())+1,y):m)
+     s=s.replace(/\b(?:para |el )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/gi,exact)
+       .replace(/\b(?:el )?(\d{1,2}) de ([a-z]+)(?: de (\d{4}))?\b/gi,(m,n,mon,y)=>months.includes(mon.toLowerCase())?exact(m,n,months.indexOf(mon.toLowerCase())+1,y):m)
        .replace(/\b(?:a )?fin de mes\b|\bend of month\b/i,date(d.getFullYear(),d.getMonth()+1,0))
        .replace(/\b(?:el )?(?:pr[oó]ximo mes|mes que viene|next month)\b/i,date(d.getFullYear(),d.getMonth()+1,Math.min(d.getDate(),new Date(d.getFullYear(),d.getMonth()+2,0).getDate())))
        .replace(/\b(?:este fin de semana|this weekend)\b/i,C.addDays(today,(6-d.getDay()+7)%7))
@@ -106,6 +109,22 @@
    if(!ignored.includes('duration'))s=s.replace(/\b(?:(?:por|durante) )?(?:una hora y media|hora y media)\b/i,'90m').replace(/\b(?:(?:por|durante) )?media hora\b/i,'30m').replace(/\b(?:durante|por) una hora\b/i,'60m').replace(/\b(\d+)h\s*(\d{1,2})m\b/i,(_,h,m)=>(+h*60 + +m)+'m');
    if(!ignored.includes('priority'))s=s.replace(/\bprioridad (alta|media|baja|urgente)\b/i,'!$1').replace(/\burgente\s*$/i,(m,i,text)=>text[i-1]==='!'?m:'!urgent');
    if(!ignored.includes('repeat'))s=s.replace(/\b(?:every day|daily$)\b/i,'cada día').replace(/\b(?:every week|weekly$)\b/i,'cada semana').replace(/\b(?:every month|monthly$)\b/i,'cada mes');
+   const range=!ignored.includes('date') && s.match(/\b(?:desde(?: el)?|del?|from)\s+(\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow)\s+(?:hasta(?: el)?|al|to)\s+((?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow))\b/i);
+   if(range){
+     const parseDay=value=>{
+       const match=value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+       if(match){const year=match[3]||d.getFullYear(),iso=year+'-'+pad(+match[2])+'-'+pad(+match[1]);return date(+year,+match[2]-1,+match[1])===iso?iso:null}
+       return base(value,projects,tags,[]).dueDate;
+     };
+     const start=parseDay(range[1]),end=parseDay(range[2]);
+     if(start && end>=start){
+       const parsed=base(s.replace(range[0],start),projects,tags,ignored);
+       parsed.dueDate=start;parsed.endDate=end;
+       parsed.tokens=parsed.tokens.filter(t=>t.key!=='date').concat({key:'date',label:start+' → '+end});
+       if(task)parsed.suggestEvent=false;
+       return parsed;
+     }
+   }
    const r=base(s,projects,tags,ignored);
    if(task)r.suggestEvent=false;
    return r;

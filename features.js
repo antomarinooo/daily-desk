@@ -51,7 +51,7 @@ function quickAdd(def={}){
       Store.actions.openModal(event?'createEvent':'createTask',{defaultDate:r.dueDate||def.date||C.getTodayISO(),status:def.status,defaultProject:r.projectId||def.project});
       const editor=document.querySelector('form[data-form="create-'+(event?'event':'task')+'-modal"]');
       if(editor){
-        const values={title:r.cleanTitle||q.value,startTime:r.startTime||def.time,durationMinutes:r.durationMinutes,priority:r.priority};
+        const values={endDate:r.endDate,title:r.cleanTitle||q.value,startTime:r.startTime||def.time,durationMinutes:r.durationMinutes,priority:r.priority};
         for(const [name,value] of Object.entries(values)){
           const field=editor.elements.namedItem(name);
           if(field&&value&&(!field.options||Array.from(field.options).some(o=>o.value===String(value))))field.value=value;
@@ -61,7 +61,7 @@ function quickAdd(def={}){
   box.onmousedown=e=>{if(e.target===box)box.remove()};
   form.onsubmit=e=>{e.preventDefault();if(!q.value.trim())return;
     const r=parse(),ev=type?type==='event':r.suggestEvent;
-    const data={repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
+    const data={endDate:r.endDate,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
     if(ev)Store.actions.createEvent({...data,date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
     else Store.actions.createTask({...data,status:def.status,dueDate:r.dueDate||def.date||(data.startTime?C.getTodayISO():null)});
     if(again){q.value='';ignored.length=0;update();q.focus()}else box.remove();
@@ -125,7 +125,7 @@ function openFocus(id){
   if(S.ui.drawerItem)Store.actions.closeDrawer();
   const list=room('[data-agenda]');
   list.replaceChildren();
-  const events=S.events.filter(e=>e.date===C.getTodayISO()).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||String(a.startTime).localeCompare(String(b.startTime)));
+  const events=S.events.filter(e=>C.includesDay(e,C.getTodayISO())).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||String(a.startTime).localeCompare(String(b.startTime)));
   for(const e of events){
     const li=document.createElement('li'),time=document.createElement('time');
     time.textContent=e.allDay?'All day':e.startTime;
@@ -182,7 +182,7 @@ const stamp=(d,t)=>d.replace(/-/g,'')+(t?'T'+t.replace(':','')+'00':'');
 const txt=s=>String(s||'').replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n');
 function exportIcs(){
   const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Daily Desk//EN',...S.events.flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@dailydesk','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),
-    e.allDay?'DTSTART;VALUE=DATE:'+stamp(e.date):'DTSTART:'+stamp(e.date,e.startTime),...(e.allDay?[]:['DTEND:'+stamp(e.date,e.endTime)]),'SUMMARY:'+txt(e.title),'DESCRIPTION:'+txt(e.description),'END:VEVENT']),'END:VCALENDAR'].join('\r\n');
+    e.allDay?'DTSTART;VALUE=DATE:'+stamp(e.date):'DTSTART:'+stamp(e.date,e.startTime),e.allDay?'DTEND;VALUE=DATE:'+stamp(C.addDays(e.endDate||e.date,1)):'DTEND:'+stamp(e.endDate||e.date,e.endTime),'SUMMARY:'+txt(e.title),'DESCRIPTION:'+txt(e.description),'END:VEVENT']),'END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/calendar'}));a.download='planify.ics';a.click();
 }
 const when=v=>{const m=v.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d*(Z)?)?/);if(!m)return null;
@@ -195,7 +195,7 @@ function importIcs(file){
       const s=when(val('DTSTART')||''),end=when(val('DTEND')||'');if(!s)return;
       const clean=x=>(x||'').replace(/\\n/gi,'\n').replace(/\\(.)/g,'$1'),title=clean(val('SUMMARY'))||'Untitled';
       if(S.events.some(e=>e.title===title&&e.date===s.date&&(e.allDay||e.startTime===s.time)))return;
-      Store.actions.createEvent({title,description:clean(val('DESCRIPTION')),date:s.date,startTime:s.time,endTime:end?.time,allDay:!s.time,stream:'work',color:'#2383E2'});n++;
+      Store.actions.createEvent({title,description:clean(val('DESCRIPTION')),date:s.date,endDate:end?(s.time?end.date:C.addDays(end.date,-1)):null,startTime:s.time,endTime:end?.time,allDay:!s.time,stream:'work',color:'#2383E2'});n++;
     });
     alert(n+' events imported. Repeating rules are not imported.');
   });

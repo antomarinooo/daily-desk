@@ -31,7 +31,7 @@ const pad=()=>cfg.density==='compact'?'px-1 py-0':'px-2 py-1';
 /* Time grid for week and day, with overlapping items side by side */
 window.PLGrid=(state,days,today,events,tasks)=>{
   const cols=`grid-template-columns:52px repeat(${days.length},minmax(${days.length>1?82:160}px,1fr))`;
-  const of=iso=>[...events.filter(e=>e.date===iso).map(x=>['event',x]),...tasks.filter(t=>t.dueDate===iso).map(x=>['task',x])];
+  const of=iso=>[...events.filter(e=>C.includesDay(e,iso)).map(x=>['event',x]),...tasks.filter(t=>C.includesDay(t,iso)).map(x=>['task',x])];
   const head=days.map(d=>{
     const dt=C.parseISODate(d.iso);
     const entries=of(d.iso).filter(([k,x])=>x.allDay||!x.startTime);
@@ -43,8 +43,8 @@ window.PLGrid=(state,days,today,events,tasks)=>{
   }).join('');
   const columns=days.map(d=>{
     const list=of(d.iso).filter(([k,x])=>!x.allDay&&x.startTime).map(([k,x])=>{
-      const s=C.timeToMinutes(x.startTime);let e=k==='event'&&x.endTime?C.timeToMinutes(x.endTime):s+(+x.durationMinutes||30);
-      return {k,x,s,e:Math.max(e,s+15)}}).sort((a,b)=>a.s-b.s);
+      const spans=k==='event'&&x.endDate>x.date;const s=spans&&d.iso>x.date?0:C.timeToMinutes(x.startTime);let e=k==='event'&&x.endTime?C.timeToMinutes(x.endTime):s+(+x.durationMinutes||30);
+      return {k,x,s,e:spans&&d.iso<x.endDate?1440:Math.max(e,s+15)}}).sort((a,b)=>a.s-b.s);
     let group=[],ends=[],max=0;const flush=()=>{group.forEach(i=>i.n=ends.length);group=[];ends=[]};
     list.forEach(i=>{if(i.s>=max)flush();let c=ends.findIndex(v=>v<=i.s);if(c<0)c=ends.length;ends[c]=i.e;i.c=c;group.push(i);max=Math.max(max,i.e)});flush();
     const slots=Array.from({length:48},(_,i)=>`<div data-drop-date="${d.iso}" data-drop-time="${hhmm(i*30)}" style="height:${H/2}px" class="${i%2?'border-b border-notion-border/60':''}"></div>`).join('');
@@ -62,8 +62,10 @@ window.PLTitle=(mode,a,state)=>{const d=span(mode,a,state),f=i=>C.parseISODate(i
 window.PLMonth=(state,anchor,today,events,tasks)=>{
  const {headers,cells}=C.getMonthGrid(anchor,state.preferences.weekStartsOn);
  const dates=new Map(cells.map(d=>[d.iso,[]]));
- for(const e of events)dates.get(e.date)?.push(['event',e]);
- for(const t of tasks)if(PLShow(t))dates.get(t.dueDate)?.push(['task',t]);
+ for(const [day,list] of dates){
+   for(const e of events)if(C.includesDay(e,day))list.push(['event',e]);
+   for(const t of tasks)if(PLShow(t)&&C.includesDay(t,day))list.push(['task',t]);
+ }
  for(const list of dates.values())list.sort(([,a],[,b])=>Number(!!b.allDay)-Number(!!a.allDay)||(a.startTime||'99').localeCompare(b.startTime||'99'));
  const dateText=iso=>C.parseISODate(iso).toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});
  const row=([k,x],full=false)=>{
@@ -93,7 +95,7 @@ window.PLMonth=(state,anchor,today,events,tasks)=>{
 window.PLRange=(state,mode,a,today,events,tasks)=>{
   const days=span(mode,a,state);if(mode==='ndays')return PLGrid(state,days,today,events,tasks);
   return `<div class="range-days h-full overflow-auto"><div class="grid" style="grid-template-columns:repeat(7,minmax(100px,1fr));grid-auto-rows:max-content;min-height:100%">${days.map(d=>{
-    const items=[...events.filter(e=>e.date===d.iso).map(x=>['event',x]),...tasks.filter(t=>t.dueDate===d.iso).map(x=>['task',x])].sort((p,q)=>Number(!!q[1].allDay)-Number(!!p[1].allDay)||(p[1].startTime||'').localeCompare(q[1].startTime||''));
+    const items=[...events.filter(e=>C.includesDay(e,d.iso)).map(x=>['event',x]),...tasks.filter(t=>C.includesDay(t,d.iso)).map(x=>['task',x])].sort((p,q)=>Number(!!q[1].allDay)-Number(!!p[1].allDay)||(p[1].startTime||'').localeCompare(q[1].startTime||''));
     return `<div data-drop-date="${d.iso}" class="border-r border-b border-notion-border p-1 space-y-1"><button data-action="cal-select-day" data-date="${d.iso}" class="text-xs ${d.iso===today?'font-bold text-notion-accent':'text-notion-muted'}">${C.parseISODate(d.iso).toLocaleDateString('en',{weekday:'short',day:'numeric'})}</button>${items.map(([k,x])=>`<div ${attrs(k,x)} class="rounded border text-[11px] cursor-pointer ${pad()}" style="${paint(colorOf(k,x))}">${body(k,x)}</div>`).join('')}</div>`}).join('')}</div></div>`;
 };
 

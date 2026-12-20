@@ -91,6 +91,20 @@ const PlanUI=(()=>{
           }
         }
       }
+      // Keep the decoded brand images and mobile header when regenerating a view.
+      if(name==='main'){
+        const next=content.querySelector('header.md\\:hidden');
+        const source=next?.outerHTML;
+        const prior=part.nodes?.[0]?.querySelector('header.md\\:hidden');
+        if(next && prior && part.headerSource===source)next.replaceWith(prior);
+        part.headerSource=source;
+      }
+      if(name==='navigation'){
+        for(const next of content.querySelectorAll('img.desk-brand')){
+          const prior=part.nodes?.[0]?.querySelector('img[src="'+next.getAttribute('src')+'"]');
+          if(prior)next.replaceWith(prior);
+        }
+      }
       const nodes=Array.from(content.childNodes);
       const scrollables='main,aside,.overflow-y-auto,.overflow-x-auto,.overflow-auto';
       const offsets=new Map();

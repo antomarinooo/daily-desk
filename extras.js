@@ -13,6 +13,9 @@ function step(iso,rep,anchor){
   const d=C.parseISODate(iso),y=d.getFullYear(),m=d.getMonth()+1;
   return C.toISODate(new Date(y,m,Math.min(anchor||d.getDate(),new Date(y,m+1,0).getDate())));
 }
+function shiftedEnd(start,end,next){
+  return end>=start ? C.addDays(next,(Date.parse(end)-Date.parse(start))/86400000) : null;
+}
 function recur(){
   let changed=false;
   S.tasks.filter(t=>t.repeat&&t.completed&&!t.spawned).forEach(t=>{
@@ -21,7 +24,7 @@ function recur(){
     let next=step(base,t.repeat,t.repeatDay);
     while(next<today)next=step(next,t.repeat,t.repeatDay);
     t.spawned=true; changed=true;
-    S.tasks.push({...t,id:uid('task'),dueDate:next,completed:false,completedAt:null,status:'todo',spawned:false,
+    S.tasks.push({...t,id:uid('task'),dueDate:next,endDate:shiftedEnd(base,t.endDate,next),completed:false,completedAt:null,status:'todo',spawned:false,
       subtasks:(t.subtasks||[]).map(s=>({...s,completed:false}))});
   });
   // Events are materialised up to 6 months ahead
@@ -34,7 +37,7 @@ function recur(){
     const last=list.reduce((a,b)=>(a.repeatUntil>b.repeatUntil?a:b));
     let d=last.repeatUntil, added=false;
     while((d=step(d,last.repeat,last.repeatDay))<=horizon){
-      const e={...last,id:uid('evt'),date:d};S.events.push(e);list.push(e);added=changed=true;
+      const e={...last,id:uid('evt'),date:d,endDate:shiftedEnd(last.date,last.endDate,d)};S.events.push(e);list.push(e);added=changed=true;
     }
     if(added){const max=list.reduce((m,e)=>e.date>m?e.date:m,'');list.forEach(e=>e.repeatUntil=max)}
   });
