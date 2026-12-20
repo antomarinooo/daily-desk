@@ -124,3 +124,31 @@ html:not(.dark) #app #x-scroll>div>.grid>div,html:not(.dark) #app #x-scroll>div>
 .rail .full-brand{display:none;width:min(140px,95%);height:auto}
 .wide-nav .rail .full-brand{display:block}
 .wide-nav .rail .compact-brand{display:none}
+
+daily-desk-account{display:block;min-width:0}
+daily-desk-account button{display:flex;align-items:center;gap:7px;max-width:100%;padding:7px 9px;font:inherit;font-size:13px;border-radius:6px}
+daily-desk-account button:hover{background:#eee}
+daily-desk-account b{display:grid;place-items:center;background:#eee;color:#242424;width:23px;height:23px;flex:none;border-radius:50%}
+daily-desk-account span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rail daily-desk-account{margin-top:auto;padding:5px;border-top:1px solid #eee}
+daily-desk-account[placement=compact] span,daily-desk-account[placement=mobile][signed-in] span,daily-desk-account[placement=mobile]:not([signed-in]) b{display:none}
+#account-panel{position:fixed;inset:0;margin:auto;width:min(360px,calc(100% - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;background:#fefefe;color:#222;border:1px solid #ddd;border-radius:12px;padding:24px;font:inherit;font-size:14px;color-scheme:light}
+#account-panel::backdrop{background:#0005}
+#account-panel h2{font-size:20px;font-weight:650;margin:0 36px 4px 0}
+#account-panel p{margin:8px 0;overflow-wrap:anywhere}
+#account-panel fieldset{display:grid;gap:12px;margin:16px 0;border:0;padding:0}
+#account-panel label{display:grid;gap:4px;font-weight:500}
+#account-panel input{box-sizing:border-box;width:100%;background:transparent;color:inherit;border:1px solid #999;border-radius:6px;padding:8px;font:inherit}
+#account-panel .account-password{position:relative}
+#account-panel .account-password input{padding-right:58px}
+#account-panel [data-show]{position:absolute;right:8px;inset-block:0;font-size:13px}
+#account-panel .account-close{position:absolute;right:12px;top:12px;width:32px;height:32px;font-size:22px}
+#account-panel .account-primary{background:#222;color:white;padding:9px;border-radius:6px}
+#account-panel [data-switch]{text-decoration:underline}
+#account-panel small{display:block;margin-top:14px;color:#555}
+#account-panel :focus-visible,daily-desk-account :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+html.dark #account-panel{background:#161616;color:#eee;border-color:#444;color-scheme:dark}
+html.dark #account-panel small{color:#bbb}
+html.dark #account-panel .account-primary{background:#eee;color:#171717}
+@media(max-width:600px){#account-panel{margin:auto auto 0;width:100%;max-height:90dvh;border-radius:14px 14px 0 0;padding:20px 18px max(16px,env(safe-area-inset-bottom))}#account-panel input{font-size:16px}}
+#account-notice:not(:empty){position:fixed;z-index:9999;bottom:max(72px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:6px;background:#222;color:#fff;font-size:13px;pointer-events:none}

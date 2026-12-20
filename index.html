@@ -4487,7 +4487,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               <span class="text-sm font-semibold text-notion-text truncate">${esc(state.preferences.workspaceName)}</span>
             </div>
             <div class="flex items-center gap-1">
-              <button data-theme-toggle title="Switch theme" aria-label="Switch theme">${Desk.themeIcons()}</button><button data-action="navigate" data-view="settings" aria-label="Settings">${icon('sliders-horizontal','w-4 h-4')}</button><button data-action="open-modal" data-modal="quickSearch" class="ui-interactive p-2 rounded-lg text-notion-muted hover:bg-notion-hover" aria-label="Search">
+              <daily-desk-account placement="mobile"></daily-desk-account><button data-theme-toggle title="Switch theme" aria-label="Switch theme">${Desk.themeIcons()}</button><button data-action="navigate" data-view="settings" aria-label="Settings">${icon('sliders-horizontal','w-4 h-4')}</button><button data-action="open-modal" data-modal="quickSearch" class="ui-interactive p-2 rounded-lg text-notion-muted hover:bg-notion-hover" aria-label="Search">
                 ${icon('search', 'w-4 h-4')}
               </button>
               <button data-action="open-modal" data-modal="createTask" class="ui-interactive p-2 rounded-lg text-notion-text hover:bg-notion-hover" aria-label="New task">

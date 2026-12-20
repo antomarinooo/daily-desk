@@ -90,7 +90,7 @@ const Desk=(()=>{
     ${item('Switch theme',themeIcons(),'data-theme-toggle')}
 
     ${[['settings','Settings','settings']].map(view).join('')}
-   </div></aside>`;
+   </div><daily-desk-account placement="${navWide()?'wide':'compact'}"></daily-desk-account></aside>`;
  }
  function tasks(state,week){
    const list=state.tasks.filter(t=>!t.completed||window.PLDone?.()!=='hide');
