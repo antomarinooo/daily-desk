@@ -79,21 +79,103 @@ document.addEventListener('keydown',e=>{
   if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&['n','c','q'].includes(e.key.toLowerCase())&&!S.ui.modal&&!S.ui.drawerItem){e.preventDefault();e.stopPropagation();quickAdd()}
 },true);
 
-/* ---------- Focus timer ---------- */
-const pill=document.createElement('button');pill.hidden=true;
-pill.style.cssText='position:fixed;left:12px;bottom:76px;z-index:55;background:#1F1F1D;color:#fff;border-radius:99px;padding:8px 14px;font-size:13px';
-document.body.appendChild(pill);
-const focus=()=>{try{return JSON.parse(get('planify_focus'))}catch(e){return null}};
+/* ---------- Focus workspace ---------- */
+const focusPanel=document.createElement('dialog');
+focusPanel.id='focus-space';
+focusPanel.setAttribute('aria-labelledby','focus-title');
+focusPanel.innerHTML=`<header><h2 id="focus-title">Focus</h2><div><button data-room="expand">Full screen</button><button data-room="close" aria-label="Close focus workspace">Close</button></div></header>
+<div class="focus-layout"><section class="focus-clock"><p data-caption>Focus session</p><strong data-clock>25:00</strong>
+<div><label>Duration <select data-length><option value="15">15 min</option><option value="25" selected>25 min</option><option value="50">50 min</option></select></label></div>
+<div><button class="focus-primary" data-room="run">Start</button> <button data-room="stop" hidden>End session</button></div><p role="status" data-feedback></p></section>
+<div class="focus-widgets"><details open><summary>Today’s events</summary><ul data-agenda></ul></details>
+<details open><summary>Notes</summary><textarea aria-label="Focus notes" placeholder="Write a note…" rows="4"></textarea></details>
+<details open><summary>Music</summary><label class="focus-file">Choose audio file<input type="file" accept="audio/*"></label><audio controls hidden></audio></details></div></div>`;
+document.body.append(focusPanel);
+const room=selector=>focusPanel.querySelector(selector);
+const pill=document.createElement('button');
+pill.className='focus-pill';pill.hidden=true;document.body.append(pill);
+const focus=()=>{try{return JSON.parse(get('planify_focus'))}catch{return null}};
+let linkedTask=null,mediaUrl,ownsFullscreen=false;
+const writeFocus=f=>put('planify_focus',JSON.stringify(f));
+const length=room('[data-length]');
+const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 function tick(){
-  const f=focus();pill.hidden=!f;if(!f)return;
-  const task=S.tasks.find(t=>t.id===f.id),left=Math.max(0,Math.round((f.end-Date.now())/1000));
-  pill.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} · ${task?.title||'Focus'} ✕`;
-  if(!left){put('planify_focus','null');pill.hidden=true;if(task){task.focusMinutes=(task.focusMinutes||0)+25;commit()}
-    if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Focus session finished')}catch(e){}}
-    alert('Focus session finished. Take a 5 minute break.')}
+  let f=focus();
+  let seconds=f ? (f.remaining ?? Math.max(0,Math.ceil((f.end-Date.now())/1000))) : Number(length.value)*60;
+  if(f && seconds===0){
+    writeFocus(null);
+    const task=S.tasks.find(t=>t.id===f.id);
+    if(task){task.focusMinutes=(task.focusMinutes||0)+(f.minutes||25);commit()}
+    room('[data-feedback]').textContent='Session complete. Time for a break.';
+    room('audio').pause();
+    f=null;seconds=Number(length.value)*60;
+  }
+  pill.hidden=!f || focusPanel.open;
+  pill.textContent='Focus · '+clock(seconds);
+  room('[data-clock]').textContent=clock(seconds);
+  room('[data-caption]').textContent=S.tasks.find(t=>t.id===(f?.id||linkedTask))?.title || 'Focus session';
+  if(f)length.value=f.minutes||25;
+  length.disabled=Boolean(f);
+  room('[data-room=run]').textContent=f ? (f.remaining!=null?'Resume':'Pause') : 'Start';
+  room('[data-room=stop]').hidden=!f;
 }
-pill.onclick=()=>{if(confirm('Stop this focus session?')){put('planify_focus','null');tick()}};
-setInterval(tick,1000);
+function openFocus(id){
+  linkedTask=id||focus()?.id||null;
+  if(S.ui.modal)Store.actions.closeModal();
+  if(S.ui.drawerItem)Store.actions.closeDrawer();
+  const list=room('[data-agenda]');
+  list.replaceChildren();
+  const events=S.events.filter(e=>e.date===C.getTodayISO()).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||String(a.startTime).localeCompare(String(b.startTime)));
+  for(const e of events){
+    const li=document.createElement('li'),time=document.createElement('time');
+    time.textContent=e.allDay?'All day':e.startTime;
+    li.append(time,document.createTextNode(e.title));list.append(li);
+  }
+  if(!events.length)list.textContent='No events today.';
+  room('textarea').value=get('dd-focus-notes')||'';
+  focusPanel.showModal();tick();
+}
+room('textarea').oninput=e=>put('dd-focus-notes',e.target.value);
+room('[type=file]').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  const audio=room('audio');
+  audio.pause();if(mediaUrl)URL.revokeObjectURL(mediaUrl);
+  audio.src=mediaUrl=URL.createObjectURL(file);audio.hidden=false;
+};
+function updateExpand(){
+  room('[data-room=expand]').textContent=focusPanel.classList.contains('expanded')?'Exit full screen':'Full screen';
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement && ownsFullscreen){ownsFullscreen=false;focusPanel.classList.remove('expanded');updateExpand()}
+});
+focusPanel.onclose=()=>{
+  if(ownsFullscreen && document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  focusPanel.classList.remove('expanded');updateExpand();tick();
+};
+focusPanel.onclick=async e=>{
+  const action=e.target.closest('[data-room]')?.dataset.room;if(!action)return;
+  const f=focus();
+  if(action==='close')return focusPanel.close();
+  if(action==='expand'){
+    const expand=focusPanel.classList.toggle('expanded');updateExpand();
+    try{
+      if(expand && !document.fullscreenElement && document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();ownsFullscreen=true}
+      else if(!expand && ownsFullscreen && document.fullscreenElement)await document.exitFullscreen();
+    }catch{/* The expanded layout also works without native fullscreen. */}
+    return;
+  }
+  if(action==='run'){
+    room('[data-feedback]').textContent='';
+    if(!f)writeFocus({id:linkedTask,minutes:Number(length.value),end:Date.now()+Number(length.value)*60000});
+    else if(f.remaining!=null){f.end=Date.now()+f.remaining*1000;delete f.remaining;writeFocus(f)}
+    else{f.remaining=Math.max(0,Math.ceil((f.end-Date.now())/1000));writeFocus(f)}
+  }
+  if(action==='stop'){writeFocus(null);room('audio').pause();room('[data-feedback]').textContent='Session ended.'}
+  tick();
+};
+pill.onclick=()=>openFocus();
+setInterval(()=>{if(focusPanel.open||!pill.hidden||focus())tick()},1000);
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-focus]'))openFocus()});
 
 /* ---------- Calendar files (.ics) ---------- */
 const stamp=(d,t)=>d.replace(/-/g,'')+(t?'T'+t.replace(':','')+'00':'');
@@ -130,7 +212,7 @@ function decorate(){
     main.insertAdjacentHTML('afterbegin',`<div id="x-summary" class="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-notion-border text-xs text-notion-muted"><span>Done today: <b>${done}</b></span><span>Last 7 days: <b>${week}</b></span><span>Focus: <b>${mins} min</b></span>${late?`<button data-f="late" class="${CTL}">Move ${late} overdue to today</button>`:''}</div>`);
   }
   const sub=document.querySelector('[data-task-edit=priority]');
-  if(sub&&!document.querySelector('[data-f=focus]'))sub.parentElement.insertAdjacentHTML('afterend',`<button type="button" data-f="focus" data-id="${sub.dataset.id}" class="${CTL}">Start 25 min focus</button>`);
+  if(sub&&!document.querySelector('[data-f=focus]'))sub.parentElement.insertAdjacentHTML('afterend',`<button type="button" data-f="focus" data-id="${sub.dataset.id}" class="${CTL}">Open Focus</button>`);
   const es=document.querySelector('[data-event-edit=stream]'),ev=es&&S.events.find(x=>x.id===es.dataset.id);
   if(ev?.seriesId&&!document.querySelector('[data-f=series]'))es.closest('.event-fields').insertAdjacentHTML('afterend',`<button type="button" data-f="series" data-id="${ev.seriesId}" class="${CTL}">Delete whole series</button>`);
   const st=document.getElementById('x-settings');
@@ -138,7 +220,7 @@ function decorate(){
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-f]');if(!b)return;const a=b.dataset.f;
-  if(a==='focus'){put('planify_focus',JSON.stringify({id:b.dataset.id,end:Date.now()+25*60000}));Store.actions.closeDrawer();tick()}
+  if(a==='focus')openFocus(b.dataset.id);
   if(a==='series'&&confirm('Delete every date of this event?')){S.events=S.events.filter(x=>x.seriesId!==b.dataset.id);Store.actions.closeDrawer();commit()}
   if(a==='late'){const t=C.getTodayISO();S.tasks.forEach(x=>{if(!x.completed&&x.dueDate&&x.dueDate<t)x.dueDate=t});commit()}
   if(a==='ics-out')exportIcs();

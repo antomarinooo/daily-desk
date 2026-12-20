@@ -1905,6 +1905,19 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         toggleTaskComplete(id) {
           const task = state.tasks.find((t) => t.id === id);
           if (!task) return;
+          if (!task.completed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const controls = document.querySelectorAll('[data-action="toggle-task"][data-id="' + CSS.escape(id) + '"]');
+            const control = Array.from(controls).find(el => el.matches('input') && el.getClientRects().length);
+            if (control) {
+              const rect = control.getBoundingClientRect();
+              const mark = document.createElement('span');
+              mark.className = 'task-finish-mark';
+              mark.setAttribute('aria-hidden','true');
+              Object.assign(mark.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
+              document.body.append(mark);
+              setTimeout(() => mark.remove(), 300);
+            }
+          }
           pushUndoSnapshot(task.completed ? 'Reopen task' : 'Complete task');
           task.completed = !task.completed;
           task.status = task.completed ? 'done' : 'todo';
@@ -4260,6 +4273,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   <button data-action="close-modal" class="text-notion-muted">${icon('x', 'w-4 h-4')}</button>
                 </div>
                 <div class="space-y-1">
+                  <button data-open-focus class="w-full flex items-center gap-3 px-3 py-3 text-sm">${icon('timer')} Focus</button>
                   ${items.map((it) => `
                     <button
                       data-action="navigate"

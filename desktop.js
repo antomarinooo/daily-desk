@@ -80,6 +80,7 @@ const Desk=(()=>{
     ${item(navWide()?'Collapse sidebar':'Expand sidebar',icon('panel-left'),`data-action="toggle-sidebar" data-desk="expand" aria-expanded="${navWide()}"`,false,'nav-toggle')}
     ${item('Today',`<span class="day-icon">${new Date().getDate()}</span>`,'data-action="navigate" data-view="today"',state.ui.currentView==='today')}
     ${modal('Search','search','quickSearch')}
+    ${item('Focus',icon('timer'),'data-open-focus')}
     ${modal('New task','plus','createTask')}
     <hr>
     ${[['calendar','Calendar','calendar-days'],['inbox','Inbox','inbox'],['upcoming','Upcoming','calendar-clock'],['tasks','All tasks','list-checks'],['projects','Projects','layers'],['completed','Completed','circle-check']].map(view).join('')}
