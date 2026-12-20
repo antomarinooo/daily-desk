@@ -106,9 +106,9 @@ html.dark #app .fixed:has(#quick-search-input){background:#ffffff90!important}
 #app .daily-desk-credits h2{font-size:12px;font-weight:600;color:#666}
 #app .daily-desk-credits p{font-size:12px;color:#777}
 #app .daily-desk-credits a{color:#202124;text-decoration:underline;text-underline-offset:2px}
-html.dark #app,#app html.dark{background:#0d0e10!important}
-html.dark #app main,html.dark #app #x-scroll{background:#111214!important}
-html.dark #app .rail,html.dark #app .todo-pane,html.dark #app .planner-bar,html.dark #app header,html.dark #app aside[data-cal-filters],html.dark #app .month-detail,html.dark #app .prefs-box,html.dark #app .sync-settings{background:#17181b!important}
+
+
+
 #app .capture-help summary{list-style:none}
 #app .capture-help summary::-webkit-details-marker{display:none}
 .capture-help summary:before{content:'›';display:inline-block;margin-right:7px;font-size:15px}
