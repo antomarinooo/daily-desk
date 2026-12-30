@@ -15,7 +15,7 @@
   }
   document.addEventListener('click',e=>{
     if(!e.target.closest('[data-manage-calendars]'))return;
-    fields.calendar.replaceChildren(new Option('New calendar',''),...calendars().map(c=>new Option(c.label,c.id)));
+    if(editor.open)return;fields.calendar.replaceChildren(new Option('New calendar',''),...calendars().map(c=>new Option(c.label,c.id)));
     fill();editor.showModal();
   });
   fields.calendar.onchange=fill;
@@ -38,4 +38,17 @@ customElements.define('desk-day-strip',class extends HTMLElement{
       if(day && this.isConnected)this.scrollLeft+=day.getBoundingClientRect().left-this.getBoundingClientRect().left-(this.clientWidth-day.clientWidth)/2;
     });
   }
+});
+
+// Keep page shortcuts from opening another panel behind a modal.
+window.addEventListener('keydown',e=>{
+  if(e.target.closest?.('dialog[open]')&&
+    (e.key==='Escape'||!e.target.matches('input,textarea,select')||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')))
+    e.stopPropagation();
+},true);
+document.addEventListener('click',e=>{
+  const dialog=e.target;
+  if(!dialog.matches?.('dialog.desk-dialog,dialog#account-panel')||dialog.getAttribute('aria-busy')==='true')return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
 });

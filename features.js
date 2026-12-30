@@ -48,7 +48,7 @@ function quickAdd(def={}){
     if(b.dataset.t){type=b.dataset.t;update()}
     if('more' in b.dataset){const r=parse(),event=type?type==='event':r.suggestEvent;
       box.remove();
-      Store.actions.openModal(event?'createEvent':'createTask',{defaultDate:r.dueDate||def.date||C.getTodayISO(),status:def.status,defaultProject:r.projectId||def.project});
+      Store.actions.openModal(event?'createEvent':'createTask',{allDay:!!r.allDay,defaultDate:r.dueDate||def.date||C.getTodayISO(),status:def.status,defaultProject:r.projectId||def.project});
       const editor=document.querySelector('form[data-form="create-'+(event?'event':'task')+'-modal"]');
       if(editor){
         const values={endDate:r.endDate,title:r.cleanTitle||q.value,startTime:r.startTime||def.time,durationMinutes:r.durationMinutes,priority:r.priority};
@@ -61,10 +61,10 @@ function quickAdd(def={}){
   box.onmousedown=e=>{if(e.target===box)box.remove()};
   form.onsubmit=e=>{e.preventDefault();if(!q.value.trim())return;
     const r=parse(),ev=type?type==='event':r.suggestEvent;
-    const data={endDate:r.endDate,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
+    const data={allDay:!!r.allDay,endDate:r.endDate,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
     if(ev)Store.actions.createEvent({...data,date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
     else Store.actions.createTask({...data,status:def.status,dueDate:r.dueDate||def.date||(data.startTime?C.getTodayISO():null)});
-    if(again){q.value='';ignored.length=0;update();q.focus()}else box.remove();
+    if(again){q.value='';type=null;ignored.length=0;update();q.focus()}else box.remove();
   };
   update();q.focus();
 }

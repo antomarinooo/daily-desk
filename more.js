@@ -26,6 +26,7 @@ function applyTitle(el){
   if(el.dataset.eventEdit){
     const ev=S.events.find(x=>x.id===id);
     if(r.dueDate)patch.date=r.dueDate;
+    if(r.endDate){patch.endDate=r.endDate;patch.allDay=!!r.allDay}
     if(r.repeat)ev.repeat=r.repeat;
     if(r.startTime||r.durationMinutes){
       const start=r.startTime||ev.startTime,len=r.durationMinutes||C.timeToMinutes(ev.endTime)-C.timeToMinutes(ev.startTime);

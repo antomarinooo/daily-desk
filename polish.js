@@ -84,7 +84,7 @@
    const today=C.getTodayISO(),d=C.parseISODate(today),pad=n=>String(n).padStart(2,'0');
    const date=(y,m,n)=>C.toISODate(new Date(y,m,n));
    const relative=(n,u)=>C.addDays(today,+n*(/sem|week/i.test(u)?7:1));
-   let s=raw.trim().replace(/^evento:\s*/i,'event: '),task=/^(tarea|task):/i.test(s);
+   let s=raw.trim().replace(/\s+/g,' ').replace(/^evento:\s*/i,'event: '),task=/^(tarea|task):/i.test(s);
    if(task)s=s.replace(/^(tarea|task):\s*/i,'');
    if(!ignored.includes('date')){
      const months='enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
@@ -92,7 +92,8 @@
        const year=+y||d.getFullYear(),iso=date(year,+m-1,+n),use=!y&&iso<today?year+1:year;
        const out=date(use,+m-1,+n);return out===use+'-'+pad(+m)+'-'+pad(+n)?out:full;
      };
-     s=s.replace(/\b(?:para |el )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/gi,exact)
+     s=s.replace(/\b(desde|del?|from)\s+el\s+(?=\d{1,2}\s+(?:hasta|al|until|to)\b)/gi,'$1 ')
+       .replace(/\b(?:para |el )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/gi,exact)
        .replace(/\b(?:el )?(\d{1,2}) de ([a-z]+)(?: de (\d{4}))?\b/gi,(m,n,mon,y)=>months.includes(mon.toLowerCase())?exact(m,n,months.indexOf(mon.toLowerCase())+1,y):m)
        .replace(/\b(?:a )?fin de mes\b|\bend of month\b/i,date(d.getFullYear(),d.getMonth()+1,0))
        .replace(/\b(?:el )?(?:pr[oó]ximo mes|mes que viene|next month)\b/i,date(d.getFullYear(),d.getMonth()+1,Math.min(d.getDate(),new Date(d.getFullYear(),d.getMonth()+2,0).getDate())))
@@ -104,43 +105,44 @@
      s=s.replace(/\b(?:al |a |a las )?mediod[ií]a\b/i,'12:00').replace(/\b(?:a |a la )?medianoche\b/i,'00:00')
        .replace(/\b(?:por |en )la (mañana|tarde|noche)\b/i,(_,t)=>({mañana:'09:00',tarde:'15:00',noche:'20:00'})[t.toLowerCase()])
        .replace(/\b(?:en|in|dentro de) (\d+) (minutos?|minutes?|mins?|horas?|hours?)\b/i,(_,n,u)=>{const t=new Date(Date.now()+Number(n)*60000*(/^h/i.test(u)?60:1));return C.toISODate(t)+' '+pad(t.getHours())+':'+pad(t.getMinutes())})
-       .replace(/\b(?:desde|from) (\d\d?(?::\d\d)?) (?:hasta|to) (\d\d?(?::\d\d)?)/i,'de $1 a $2');
+       .replace(/\b(?:desde|from) (\d\d?(?::\d\d)?) (?:hasta|to|until) (\d\d?(?::\d\d)?)(?=\s|$)/i,'de $1 a $2');
    }
    if(!ignored.includes('duration'))s=s.replace(/\b(?:(?:por|durante) )?(?:una hora y media|hora y media)\b/i,'90m').replace(/\b(?:(?:por|durante) )?media hora\b/i,'30m').replace(/\b(?:durante|por) una hora\b/i,'60m').replace(/\b(\d+)h\s*(\d{1,2})m\b/i,(_,h,m)=>(+h*60 + +m)+'m');
    if(!ignored.includes('priority'))s=s.replace(/\bprioridad (alta|media|baja|urgente)\b/i,'!$1').replace(/\burgente\s*$/i,(m,i,text)=>text[i-1]==='!'?m:'!urgent');
    if(!ignored.includes('repeat'))s=s.replace(/\b(?:every day|daily$)\b/i,'cada día').replace(/\b(?:every week|weekly$)\b/i,'cada semana').replace(/\b(?:every month|monthly$)\b/i,'cada mes');
-   const range=!ignored.includes('date') && s.match(/\b(?:desde(?: el)?|del?|from)\s+(\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow)\s+(?:hasta(?: el)?|al|to|until)\s+((?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow))\b/i);
-   if(range){
-     const parseDay=value=>{
-       const match=value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
-       if(match){const year=match[3]||d.getFullYear(),iso=year+'-'+pad(+match[2])+'-'+pad(+match[1]);return date(+year,+match[2]-1,+match[1])===iso?iso:null}
-       return base(value,projects,tags,[]).dueDate;
-     };
-     const start=parseDay(range[1]),end=parseDay(range[2]);
-     if(start && end>=start){
-       const parsed=base(s.replace(range[0],start),projects,tags,ignored);
-       parsed.dueDate=start;parsed.endDate=end;
-       parsed.tokens=parsed.tokens.filter(t=>t.key!=='date').concat({key:'date',label:start+' → '+end});
-       if(task)parsed.suggestEvent=false;
-       return parsed;
-     }
-   }
-   // A standalone "until"/"hasta" marks the due date, not a multi-day range.
-   // Parse the date separately so the connector never becomes part of the title.
-   if(!ignored.includes('date')&&!range){
-     const deadline=s.match(/(?:^|\s)(?:until|hasta)\s+(?:el\s+)?(\d{4}-\d{2}-\d{2}|(?:pasado mañana|hoy|mañana|today|tod|tomorrow|tmr|tmrw|next week|(?:la )?(?:pr[oó]xima semana|semana que viene))|(?:in|en)\s+\d+\s+(?:days?|weeks?|d[ií]as?|semanas?)|(?:(?:next|this|on|el|este|pr[oó]ximo)\s+)?(?:sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?)(?=\s|$)/i);
-     if(deadline){
-       const due=base(deadline[1],[],[],[]).dueDate;
-       if(due&&C.toISODate(C.parseISODate(due))===due){
-         const remaining=s.replace(deadline[0],' ').trim();
-         if(remaining){
-           const parsed=base(remaining,projects,tags,[...ignored,'date']);
-           parsed.dueDate=due;
-           parsed.tokens=parsed.tokens.filter(t=>t.key!=='date').concat({key:'date',label:'Deadline: '+C.formatRelativeDate(due,today)});
-           if(!/^event:\s*/i.test(s)||task)parsed.suggestEvent=false;
-           return parsed;
-         }
+   if(!ignored.includes('date')){
+     // Dates normalized above, plus the relative phrases understood by quick capture.
+     const days='sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado';
+     const month='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+     const day='(?:el\\s+)?(?:\\d{4}-\\d{2}-\\d{2}|pasado mañana|hoy|mañana|today|tod|tomorrow|tmr|tmrw|next week|(?:la )?(?:pr[oó]xima semana|semana que viene)|(?:in|en)\\s+\\d+\\s+(?:days?|weeks?|d[ií]as?|semanas?)|(?:(?:next|this|on|este|pr[oó]ximo)\\s+)?(?:'+days+')|(?:'+month+')\\s+\\d{1,2}(?:st|nd|rd|th)?)';
+     const range=s.match(new RegExp('(?:^|\\s)(?:desde|del?|from)\\s+('+day+'|\\d{1,2})\\s+(?:hasta|al|to|until)\\s+('+day+')(?=\\s|$|[.,;]$)','i'));
+     const match=range||s.match(new RegExp('(?:^|\\s)(?:until|hasta)\\s+('+day+')(?=\\s|$|[.,;]$)','i'));
+     if(match){
+       const parseDay=value=>{
+         const iso=base(value.replace(/^el\s+/i,''),[],[],[]).dueDate;
+         return iso&&C.toISODate(C.parseISODate(iso))===iso?iso:null;
+       };
+       let end=parseDay(match[range?2:1]),start=end;
+       if(range){
+         start=/^\d{1,2}$/.test(range[1]) ? (end&&/^\d{4}/.test(range[2])?parseDay(end.slice(0,8)+pad(range[1])):null) : parseDay(range[1]);
+         if(start&&end&&end<start&&new RegExp('^(?:el )?(?:'+days+')$','i').test(range[2]))end=C.addDays(end,7);
        }
+       const remaining=s.replace(match[0],' ').trim().replace(/\s+[.,;]$/,'').trim();
+       if(!start||!end||end<start||!remaining){
+         const invalid=base(s,projects,tags,[...ignored,'date']);
+         invalid.suggestEvent=false;
+         return invalid;
+       }
+       const parsed=base(remaining,projects,tags,[...ignored,'date']);
+       parsed.dueDate=start;
+       parsed.suggestEvent=!task&&Boolean(range||/^event:\s*/i.test(s));
+       if(range){
+         parsed.endDate=end;
+         parsed.allDay=!parsed.startTime;
+       }
+       parsed.tokens=parsed.tokens.filter(t=>t.key!=='date');
+       parsed.tokens.push({key:'date',label:range?start+' → '+end:'Deadline: '+C.formatRelativeDate(end,today)});
+       return parsed;
      }
    }
    const r=base(s,projects,tags,ignored);

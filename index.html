@@ -3018,7 +3018,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 <span>Capture & Triage</span>
               </div>
               <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight text-notion-text">Inbox</h1>
-              <p class="text-xs sm:text-sm text-notion-muted mt-0.5">Give a task a date or assign it to a project.</p>
+              <p class="text-xs sm:text-sm text-notion-muted mt-0.5">Use “hasta” or “until” for a deadline, or enter a date range for an event.</p>
             </div>
 
             <div class="mb-6">
@@ -3026,7 +3026,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 placeholder: 'Capture a task or idea…',
               })}
               <details class="capture-help"><summary>Natural language examples</summary>
-              ${['Preparar informe desde hoy hasta mañana','Enviar informe mañana por la tarde prioridad alta','Llamada el 24 de enero de 10 a 11','Hacer ejercicio cada lunes a las 8 durante media hora','Revisar contrato en 3 días hábiles','Evento: Demo en 45 minutos','Planificar fin de mes 1h30m','Review in 2 business days at noon'].map(x=>`<button type="button" data-sample="${x}">${x}</button>`).join('')}</details>
+              ${['Vacaciones desde hoy hasta el viernes','Entregar informe hasta mañana','Conference from Monday until Friday','Send invoice until Friday','Enviar informe mañana por la tarde prioridad alta','Llamada el 24 de enero de 10 a 11','Hacer ejercicio cada lunes a las 8 durante media hora','Revisar contrato en 3 días hábiles','Evento: Demo en 45 minutos','Planificar fin de mes 1h30m','Review in 2 business days at noon'].map(x=>`<button type="button" data-sample="${x}">${x}</button>`).join('')}</details>
             </div>
 
             ${inboxTasks.length === 0
@@ -5014,6 +5014,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               Store.actions.createEvent({
                 title: parsed.cleanTitle,repeat:parsed.repeat,endDate:parsed.endDate,
                 date: finalDate || CalendarLogic.getTodayISO(),
+                allDay: Boolean(parsed.allDay),
                 startTime: parsed.startTime || '10:00',
                 durationMinutes: parsed.durationMinutes || 60,
                 projectId: finalProject,

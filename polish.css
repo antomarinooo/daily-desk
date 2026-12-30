@@ -211,3 +211,58 @@ html.dark .desk-dialog{color-scheme:dark;background:#161616;color:#eee;border-co
  html.dark body>:not(dialog):not(script):not(style){filter:invert(.96) hue-rotate(180deg);color-scheme:light}
  html.dark body>#app{background:#fff}
 }
+
+/* Shared dialog surfaces and form controls. */
+#account-panel,.desk-dialog{
+  --ink:#1d1d20;--muted:#64646d;--line:#dedee4;--panel:#fff;--soft:#f5f5f7;
+  color:var(--ink);background:var(--panel);border:1px solid var(--line);
+  width:min(406px,calc(100vw - 32px));max-height:min(90dvh,calc(var(--keyboard-height,100dvh) - 24px));
+  box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  padding:26px;border-radius:18px;box-shadow:0 18px 70px #0002,0 2px 8px #0001;
+  font:14px/1.5 Inter,system-ui,sans-serif;overflow-wrap:anywhere;
+}
+html.dark :is(#account-panel,.desk-dialog){--ink:#f4f4f6;--muted:#b1b1b9;--line:#424246;--panel:#19191b;--soft:#28282b;color:var(--ink);background:var(--panel);border-color:var(--line)}
+:is(#account-panel,.desk-dialog)::backdrop{background:rgb(20 20 24 / 32%);backdrop-filter:blur(3px)}
+:is(#account-panel,.desk-dialog) h2{margin:0 30px 5px 0;font-size:21px;line-height:1.3;letter-spacing:-.035em;font-weight:650}
+:is(#account-panel,.desk-dialog) :is(p,small){color:var(--muted);font-size:13px;line-height:1.55}
+:is(#account-panel,.desk-dialog) .account-close{position:absolute;top:16px;right:16px;display:grid;place-content:center;min-height:34px;width:34px;height:34px;font-size:22px;line-height:1;padding:0;background:transparent;color:var(--muted);border:0;border-radius:9px}
+#account-panel fieldset,.desk-dialog form{display:grid;gap:14px;min-width:0}
+#account-panel fieldset{margin:20px 0 14px}
+#account-panel label,.desk-dialog form>label{font-size:13px;font-weight:550;gap:6px;margin:0;min-width:0}
+#account-panel input,.desk-dialog :is(input:not([type=checkbox]),select){
+  display:block;padding:9px 11px;min-width:0;width:100%;height:42px;
+  border:1px solid var(--line);background:var(--panel);border-radius:9px;color:var(--ink);font-weight:400;font-size:14px
+}
+#account-panel .account-password{display:block;min-width:0}
+#account-panel .account-password input{padding-right:66px}
+#account-panel [data-show]{color:var(--muted);font-weight:500;padding:0 5px}
+#account-panel .account-switch{text-align:center}
+#account-panel [data-switch]{color:var(--ink);font-size:13px;font-weight:550;text-underline-offset:3px}
+#account-panel .forgot-link{justify-self:end;margin-top:-7px;text-decoration:none}
+#account-panel small,.desk-dialog small:not(:empty){display:block;border-top:1px solid var(--line);padding-top:14px;margin-top:18px;font-size:12px;color:var(--muted)}
+#account-panel .account-status:empty,.sync-popup .sync-owner:empty{display:none}
+#account-panel .account-status:not(:empty){padding:10px;background:var(--soft);border-radius:8px}
+#account-panel .account-status.error{color:#b63131}
+html.dark #account-panel .account-status.error{color:#ffabab}
+.desk-dialog footer{justify-content:flex-end;gap:8px;margin-top:16px}
+.desk-dialog form footer{margin-top:4px}
+.desk-dialog button,#account-panel .account-calendar{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:500;min-height:38px}
+#account-panel .account-calendar{display:flex;justify-content:space-between;width:100%;margin-top:18px}
+:is(#account-panel,.desk-dialog) button:not(:disabled):hover{background:var(--soft)}
+#account-panel .account-primary,.desk-dialog button.primary,.desk-dialog form footer button:last-child,html.dark #account-panel .account-primary{background:var(--ink);color:var(--panel);border:0;min-height:42px;border-radius:9px;font-weight:550;font-size:14px}
+#account-panel button.account-primary:hover,.desk-dialog button.primary:hover,.desk-dialog form footer button:last-child:hover{background:var(--ink);opacity:.88}
+:is(#account-panel,.desk-dialog) button:disabled{opacity:.52;cursor:default}
+#account-panel :is(button,input):focus-visible,.desk-dialog :focus-visible{outline:2px solid #5084db;outline-offset:2px}
+.sync-popup .sync-owner{font-weight:550;color:var(--ink);margin:12px 0 4px}
+daily-desk-account b svg{width:15px;height:15px;stroke-width:1.8}
+#app .sync-settings [hidden]{display:none!important}
+#app .sync-settings :is(#gc-run,#gc-connect){background:#222;color:white;border-color:#222}
+#app .sync-settings #gc-message{overflow-wrap:anywhere}
+#app .sync-settings label,#app .sync-settings select{min-width:0;max-width:100%}
+@media(max-width:600px){
+  #account-panel[open],.desk-dialog[open]{width:100%;max-width:100%;padding:24px 20px max(22px,env(safe-area-inset-bottom));margin:auto 0 0;border-radius:20px 20px 0 0;bottom:max(0px,calc(100dvh - var(--keyboard-height,100dvh)))}
+  #account-panel input,.desk-dialog :is(input:not([type=checkbox]),select){font-size:16px;min-height:44px}
+  .desk-dialog footer button,#account-panel .account-primary{min-height:44px;flex:1 1 auto}
+  .desk-dialog footer button.primary{flex-basis:100%}
+  #app header desk-sync:not([data-status=loading]){width:32px;height:38px}
+}
