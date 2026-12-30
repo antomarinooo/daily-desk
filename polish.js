@@ -109,7 +109,7 @@
    if(!ignored.includes('duration'))s=s.replace(/\b(?:(?:por|durante) )?(?:una hora y media|hora y media)\b/i,'90m').replace(/\b(?:(?:por|durante) )?media hora\b/i,'30m').replace(/\b(?:durante|por) una hora\b/i,'60m').replace(/\b(\d+)h\s*(\d{1,2})m\b/i,(_,h,m)=>(+h*60 + +m)+'m');
    if(!ignored.includes('priority'))s=s.replace(/\bprioridad (alta|media|baja|urgente)\b/i,'!$1').replace(/\burgente\s*$/i,(m,i,text)=>text[i-1]==='!'?m:'!urgent');
    if(!ignored.includes('repeat'))s=s.replace(/\b(?:every day|daily$)\b/i,'cada día').replace(/\b(?:every week|weekly$)\b/i,'cada semana').replace(/\b(?:every month|monthly$)\b/i,'cada mes');
-   const range=!ignored.includes('date') && s.match(/\b(?:desde(?: el)?|del?|from)\s+(\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow)\s+(?:hasta(?: el)?|al|to)\s+((?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow))\b/i);
+   const range=!ignored.includes('date') && s.match(/\b(?:desde(?: el)?|del?|from)\s+(\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow)\s+(?:hasta(?: el)?|al|to|until)\s+((?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{4})?|hoy|mañana|today|tomorrow))\b/i);
    if(range){
      const parseDay=value=>{
        const match=value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
@@ -123,6 +123,24 @@
        parsed.tokens=parsed.tokens.filter(t=>t.key!=='date').concat({key:'date',label:start+' → '+end});
        if(task)parsed.suggestEvent=false;
        return parsed;
+     }
+   }
+   // A standalone "until"/"hasta" marks the due date, not a multi-day range.
+   // Parse the date separately so the connector never becomes part of the title.
+   if(!ignored.includes('date')&&!range){
+     const deadline=s.match(/(?:^|\s)(?:until|hasta)\s+(?:el\s+)?(\d{4}-\d{2}-\d{2}|(?:pasado mañana|hoy|mañana|today|tod|tomorrow|tmr|tmrw|next week|(?:la )?(?:pr[oó]xima semana|semana que viene))|(?:in|en)\s+\d+\s+(?:days?|weeks?|d[ií]as?|semanas?)|(?:(?:next|this|on|el|este|pr[oó]ximo)\s+)?(?:sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?)(?=\s|$)/i);
+     if(deadline){
+       const due=base(deadline[1],[],[],[]).dueDate;
+       if(due&&C.toISODate(C.parseISODate(due))===due){
+         const remaining=s.replace(deadline[0],' ').trim();
+         if(remaining){
+           const parsed=base(remaining,projects,tags,[...ignored,'date']);
+           parsed.dueDate=due;
+           parsed.tokens=parsed.tokens.filter(t=>t.key!=='date').concat({key:'date',label:'Deadline: '+C.formatRelativeDate(due,today)});
+           if(!/^event:\s*/i.test(s)||task)parsed.suggestEvent=false;
+           return parsed;
+         }
+       }
      }
    }
    const r=base(s,projects,tags,ignored);
