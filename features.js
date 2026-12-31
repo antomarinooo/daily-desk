@@ -6,20 +6,6 @@ const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const commit=()=>{Services.repository.saveSnapshot({version:S.version,projects:S.projects,categories:S.categories,tags:S.tags,tasks:S.tasks,events:S.events,preferences:S.preferences});AppShell.renderApp(S)};
 const CTL='px-2 py-1 text-xs rounded-lg border border-notion-border bg-notion-bg text-notion-text';
 
-/* ---------- More Spanish: priority, duration, time ranges ---------- */
-const base=NaturalLanguageParser.parseQuickInput;
-NaturalLanguageParser.parseQuickInput=(raw,p,t,ignored=[])=>{
-  let s=raw.replace(/!alta\b|!urgente\b/i,'!high').replace(/!media\b/i,'!medium').replace(/!baja\b/i,'!low')
-    .replace(/\b(?:por|durante)\s+(\d+(?:[.,]\d+)?)\s*(horas?|h|minutos?|min)\b/i,(m,n,u)=>`for ${n.replace(',','.')}${/^h/i.test(u)?'h':'m'}`);
-  s=s.replace(/\bde\s+(\d{1,2})(?::(\d\d))?\s+a\s+(\d{1,2})(?::(\d\d))?\s*(am|pm)?(?=\s|$)/i,(m,a,am,b,bm,suf)=>{
-    let x=+a,y=+b;if(/pm/i.test(suf||'')){if(y<12)y+=12;if(x+12<=y)x+=12}
-    const mins=y*60+(+bm||0)-x*60-(+am||0);
-    return mins>0&&y<24?`${String(x).padStart(2,'0')}:${am||'00'} for ${mins}m`:m});
-  const result=base(s,p,t,ignored);
-  if(/^\s*(?:hacer|do)\b/i.test(raw))result.suggestEvent=false;
-  return result;
-};
-
 /* ---------- Quick add ---------- */
 let box=null;
 function quickAdd(def={}){
@@ -34,12 +20,12 @@ function quickAdd(def={}){
   const form=box.firstChild,q=form.q;let again=false;
   const parse=()=>{
     const parsed=NaturalLanguageParser.parseQuickInput(q.value,S.projects,S.tags,ignored);
-    if(def.type==='event'&&!/^\s*(?:hacer|do)\b/i.test(q.value))parsed.suggestEvent=true;
+    if(def.type==='event'&&!parsed.deadline&&!/^\s*(?:hacer|do|task:|tarea:)\b/i.test(q.value)){parsed.suggestEvent=true;if(parsed.endDate&&!parsed.startTime)parsed.allDay=true}
     return parsed;
   };
   const update=()=>{
     const r=parse(),ev=type?type==='event':r.suggestEvent;
-    form.querySelector('#x-chips').innerHTML=r.tokens.map(k=>`<button type="button" data-k="${esc(k.key)}" class="${CTL}" title="Ignore">${esc(k.label)} ✕</button>`).join('');
+    form.querySelector('#x-chips').innerHTML=(r.warning?'<div class="nlp-warning">'+esc(r.warning)+'</div>':'')+r.tokens.map(k=>`<button type="button" data-k="${esc(k.key)}" class="${CTL}" title="Ignore">${esc(k.label)} ✕</button>`).join('');
     form.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.t==='event')===!!ev)));
   };
   q.oninput=update;q.onkeydown=e=>{if(e.key==='Enter')again=e.shiftKey};
@@ -47,6 +33,7 @@ function quickAdd(def={}){
     if(b.dataset.k){ignored.push(b.dataset.k);update()}
     if(b.dataset.t){type=b.dataset.t;update()}
     if('more' in b.dataset){const r=parse(),event=type?type==='event':r.suggestEvent;
+      if(r.warning==='Add a title before saving.')return;
       box.remove();
       Store.actions.openModal(event?'createEvent':'createTask',{allDay:!!r.allDay,defaultDate:r.dueDate||def.date||C.getTodayISO(),status:def.status,defaultProject:r.projectId||def.project});
       const editor=document.querySelector('form[data-form="create-'+(event?'event':'task')+'-modal"]');
@@ -56,13 +43,15 @@ function quickAdd(def={}){
           const field=editor.elements.namedItem(name);
           if(field&&value&&(!field.options||Array.from(field.options).some(o=>o.value===String(value))))field.value=value;
         }
-        if(event&&values.startTime)editor.elements.endTime.value=C.minutesToTime(Math.min(1439,C.timeToMinutes(values.startTime)+(Number(r.durationMinutes)||60)));
+        if(event&&r.overnight&&!r.endDate)editor.elements.endDate.value=C.addDays(r.dueDate||def.date||C.getTodayISO(),1);
+        if(event&&values.startTime)editor.elements.endTime.value=r.endTime||C.minutesToTime(Math.min(1439,C.timeToMinutes(values.startTime)+(Number(r.durationMinutes)||60)));
       }}};
   box.onmousedown=e=>{if(e.target===box)box.remove()};
   form.onsubmit=e=>{e.preventDefault();if(!q.value.trim())return;
     const r=parse(),ev=type?type==='event':r.suggestEvent;
-    const data={allDay:!!r.allDay,endDate:r.endDate,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
-    if(ev)Store.actions.createEvent({...data,date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
+    if(r.warning==='Add a title before saving.')return;
+    const data={allDay:!!r.allDay,endDate:r.endDate,endTime:r.endTime||undefined,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
+    if(ev)Store.actions.createEvent({...data,endDate:r.endDate||(r.overnight?C.addDays(r.dueDate||def.date||C.getTodayISO(),1):null),date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
     else Store.actions.createTask({...data,status:def.status,dueDate:r.dueDate||def.date||(data.startTime?C.getTodayISO():null)});
     if(again){q.value='';type=null;ignored.length=0;update();q.focus()}else box.remove();
   };

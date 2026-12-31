@@ -117,41 +117,6 @@ const dup=Store.actions.duplicateEvent.bind(Store.actions);
 Store.actions.duplicateEvent=id=>{dup(id);const c=S.events[S.events.length-1];delete c.seriesId;c.repeat='';commit()};
 document.addEventListener('submit',e=>{pending=e.target.querySelector('[name=repeat]')?.value||''},true);
 
-/* ---------- Spanish quick capture ---------- */
-const DAYS={domingo:0,lunes:1,martes:2,'miércoles':3,miercoles:3,jueves:4,viernes:5,'sábado':6,sabado:6};
-const D=Object.keys(DAYS).join('|');
-const nextDay=n=>{const t=C.getTodayISO(),diff=(n-C.parseISODate(t).getDay()+7)%7;return C.addDays(t,diff||7)};
-const parse=NaturalLanguageParser.parseQuickInput;
-NaturalLanguageParser.parseQuickInput=(raw,projects,tags,ignored=[])=>{
-  const skip=new Set(ignored);let text=' '+raw+' ',rep='',day=null;
-  const rx=p=>new RegExp('(?<=\\s)(?:'+p+')(?=\\s)','i');
-  const swap=(p,fn)=>{text=text.replace(rx(p),(...a)=>fn(...a))};
-  if(!skip.has('repeat')){
-    swap('cada\\s+('+D+')',(m,d)=>{rep='weekly';day=nextDay(DAYS[d.toLowerCase()]);return ''});
-    swap('cada\\s+d[ií]a|todos los d[ií]as|diariamente',()=>{rep='daily';return ''});
-    swap('cada semana|semanalmente',()=>{rep='weekly';return ''});
-    swap('cada mes|mensualmente',()=>{rep='monthly';return ''});
-  }
-  if(!skip.has('date')){
-    const t=C.getTodayISO();
-    if(day)text+=day+' ';
-    else{
-      swap('pasado mañana',()=>C.addDays(t,2));
-      swap('(?<!(?:la|por)\\s)mañana',()=>C.addDays(t,1));
-      swap('hoy',()=>t);
-      swap('(?:la )?(?:pr[oó]xima semana|semana que viene)',()=>C.addDays(t,7));
-      swap('en\\s+(\\d+)\\s+(d[ií]as?|semanas?)',(m,n,u)=>C.addDays(t,n*(/sem/i.test(u)?7:1)));
-      swap('(?:(?:el|este|pr[oó]ximo|el pr[oó]ximo)\\s+)?('+D+')',(m,d)=>nextDay(DAYS[d.toLowerCase()]));
-    }
-  }
-  swap('a las?\\s+(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm|de la tarde|de la noche|de la mañana)?',(m,h,min,s)=>{
-    h=+h;if(/pm|tarde|noche/i.test(s||'')&&h<12)h+=12;return String(h).padStart(2,'0')+':'+(min||'00')});
-  const r=parse(text.trim(),projects,tags,ignored);
-  if(/\b(reuni[oó]n|llamada|cita|junta|almuerzo|cena|entrevista)\b/i.test(r.cleanTitle)&&r.startTime&&!skip.has('type'))r.suggestEvent=true;
-  if(rep){r.repeat=rep;r.tokens.push({key:'repeat',label:REP[rep]})}
-  return r;
-};
-
 /* ---------- Backup, blank workspace, theme ---------- */
 function download(text,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));

@@ -18,7 +18,7 @@ document.addEventListener('keydown',e=>{
 const FIELD='input[data-task-edit=title],textarea[data-task-edit=title],input[data-event-edit=title]';
 function read(el){
   const r=NaturalLanguageParser.parseQuickInput(el.value,S.projects,S.tags);
-  return r.tokens.length&&r.cleanTitle?r:null;
+  return !r.warning&&r.tokens.length&&r.cleanTitle?r:null;
 }
 function applyTitle(el){
   const r=read(el);if(!r)return;
@@ -30,7 +30,7 @@ function applyTitle(el){
     if(r.repeat)ev.repeat=r.repeat;
     if(r.startTime||r.durationMinutes){
       const start=r.startTime||ev.startTime,len=r.durationMinutes||C.timeToMinutes(ev.endTime)-C.timeToMinutes(ev.startTime);
-      Object.assign(patch,{startTime:start,endTime:C.minutesToTime(C.timeToMinutes(start)+len),allDay:false});
+      Object.assign(patch,{startTime:start,endTime:r.endTime||C.minutesToTime(C.timeToMinutes(start)+len),allDay:false});
     }
     Store.actions.updateEvent(id,patch,'Edit event');
   }else{

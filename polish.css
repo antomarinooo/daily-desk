@@ -266,3 +266,6 @@ daily-desk-account b svg{width:15px;height:15px;stroke-width:1.8}
   .desk-dialog footer button.primary{flex-basis:100%}
   #app header desk-sync:not([data-status=loading]){width:32px;height:38px}
 }
+
+.nlp-warning{font-size:12px;line-height:1.45;color:#975218;background:#fdf4e5;border-radius:6px;padding:7px 10px}
+#x-chips .nlp-warning{flex-basis:100%}
