@@ -18,7 +18,9 @@ function colorOf(k,x){
   return x.color||(k==='event'?'#A96DE4':proj?.color||'#64A9DF');
 }
 const paint=c=>{const tone=TypesAndContracts.getSoftColorTokens(c);return cfg.fill==='solid'?`background:${c};border-color:${c};color:#fff`:cfg.fill==='outline'?`background:var(--bg-primary);border-color:${c};border-left-width:4px`:`background:${tone.soft};border-color:transparent;color:${tone.ink}`};
+const deadlineMarker=x=>`<span class="dd-marker"><b>⚑ Deadline${x.deadlineTime?' · '+esc(x.deadlineTime):''}</b>${esc(x.title)}</span>`;
 function body(k,x){
+  if(x.deadlineOnly)return deadlineMarker(x);
   const f=t=>C.formatTime(t,S.preferences.timeFormat), proj=S.projects.find(p=>p.id===x.projectId);
   const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&x.badgeLabel,cfg.project&&proj?.name,cfg.priority&&k==='task'&&x.priority!=='none'&&x.priority].filter(Boolean);
   const check=k==='task'?`<input type="checkbox" class="notion-checkbox !w-3 !h-3 mr-1" ${x.completed?'checked':''} data-action="toggle-task" data-id="${x.id}">`:'';
@@ -70,6 +72,7 @@ window.PLMonth=(state,anchor,today,events,tasks)=>{
  const dateText=iso=>C.parseISODate(iso).toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});
  const row=([k,x],full=false)=>{
   const time=t=>C.formatTime(t,state.preferences.timeFormat);
+  if(x.deadlineOnly)return `<div class="month-entry" ${attrs(k,x)}>${deadlineMarker(x)}</div>`;
   const when=x.allDay?'All day':x.startTime?time(x.startTime)+(full&&x.endTime?' – '+time(x.endTime):''):'Anytime';
   return `<div class="month-entry" ${attrs(k,x)} style="${paint(colorOf(k,x))}">
     ${k==='task'?`<input class="notion-checkbox" type="checkbox" aria-label="Toggle ${esc(x.title)}" data-action="toggle-task" data-id="${x.id}" ${x.completed?'checked':''}>`:''}

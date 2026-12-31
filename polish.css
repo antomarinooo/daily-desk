@@ -288,3 +288,7 @@ daily-desk-account b svg{width:15px;height:15px;stroke-width:1.8}
 .dd-blocks input[type=number]{width:54px}
 .dd-blocks button[data-slot=add]{background:#16765c!important;color:white!important}
 [data-boundary]:has(form[data-form=create-task-modal]){max-height:90dvh;overflow:auto}
+#app [data-deadline-only=true]{background:#fff7e6!important;color:#81520d!important;border:1px solid #eeddbb!important;border-radius:6px;padding:4px 7px;cursor:pointer}
+#app [data-deadline-only=true] .dd-marker{display:grid;gap:1px;font-size:11px;line-height:1.35;overflow-wrap:anywhere;white-space:normal;font-weight:500}
+#app .dd-marker b{font-size:10px;font-weight:650}
+#app [data-deadline-only=true][data-complete=true]{opacity:.63;text-decoration:line-through}

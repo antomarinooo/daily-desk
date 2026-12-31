@@ -53,7 +53,7 @@ document.addEventListener('click',ev=>{
       for(let m=Math.ceil(from/5)*5;m+n<=1080;m+=5){
         if(!blockFree(S,d,m,n,C))continue;
         date.value=d;time.value=C.minutesToTime(m);
-        out.value=t.deadlineDate&&d+time.value>t.deadlineDate+(t.deadlineTime||'23:59')?'After deadline':'Available · 09:00 to 18:00';return;
+        out.value=t.deadlineDate&&d+time.value>t.deadlineDate+(t.deadlineTime||'23:59')?'After deadline':'Available · '+time.value+' to '+C.minutesToTime(m+n);return;
       }
     }
     out.value='No daytime slot in 31 days.';return;
