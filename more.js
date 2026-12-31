@@ -35,7 +35,7 @@ function applyTitle(el){
     Store.actions.updateEvent(id,patch,'Edit event');
   }else{
     const task=S.tasks.find(x=>x.id===id);
-    ['dueDate','startTime','durationMinutes','projectId'].forEach(k=>{if(r[k])patch[k]=r[k]});
+    ['deadlineDate','deadlineTime','dueDate','startTime','durationMinutes','projectId'].forEach(k=>{if(r[k])patch[k]=r[k]});
     if(r.priority&&r.priority!=='none')patch.priority=r.priority;
     if(r.repeat){task.repeat=r.repeat;task.spawned=false;patch.dueDate=patch.dueDate||task.dueDate||C.getTodayISO()}
     Store.actions.updateTask(id,patch,'Edit task');

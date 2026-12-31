@@ -39,7 +39,7 @@ const cases=[
 ];
 for(const [input,title,date,end,event,allDay,time] of cases)test(input,()=>{
  const r=parse(input,[],[],[],now);
- assert.deepEqual([r.cleanTitle,r.dueDate,r.endDate,r.suggestEvent,r.allDay,r.startTime],[title,date,end,event,allDay,time||null]);
+ assert.deepEqual([r.cleanTitle,r.deadlineDate||r.dueDate,r.endDate,r.suggestEvent,r.allDay,r.deadlineTime||r.startTime],[title,date,end,event,allDay,time||null]);
 });
 test('metadata and ignored chips',()=>{
  const r=parse('Diseñar hasta mañana @Diseño #universidad !alta', [{id:'d',name:'Diseño'}],[{id:'u',name:'Universidad'}],[],now);
@@ -53,4 +53,15 @@ test('Date and clock at both ends',()=>{
 test('Overnight hours',()=>{
  const r=parse('Turno de 22:00 a 06:00 mañana',[],[],[],now);
  assert.deepEqual([r.cleanTitle,r.dueDate,r.endDate,r.startTime,r.endTime,r.suggestEvent],['Turno','2026-12-31','2027-01-01','22:00','06:00',true]);
+});
+test('work and deadline are independent',()=>{
+ const task=parse('Diseñar mañana hasta el viernes',[],[],[],now);
+ assert.equal(task.dueDate,'2026-12-31');assert.equal(task.deadlineDate,'2027-01-01');
+ const only=parse('Enviar hasta el viernes a las 18',[],[],[],now);
+ assert.equal(only.dueDate,null);assert.equal(only.deadlineTime,'18:00');assert.equal(only.startTime,null);
+});
+test('independent work time and deadline time',()=>{
+ const r=parse('Diseñar mañana a las 10 hasta el viernes a las 18',[],[],[],now);
+ assert.equal(r.cleanTitle,'Diseñar');assert.equal(r.startTime,'10:00');assert.equal(r.deadlineTime,'18:00');
+ assert.equal(r.dueDate,'2026-12-31');assert.equal(r.deadlineDate,'2027-01-01');
 });

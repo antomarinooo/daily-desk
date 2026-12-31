@@ -27,7 +27,7 @@
 
   <!-- Tailwind CSS -->
   <script src="tailwind.js"></script>
-  <script src="natural-language.js"></script>
+  <script src="workspace.js"></script><script src="planning.js"></script><script src="natural-language.js"></script>
 
   <!-- Lucide Icons -->
   <script src="lucide.js"></script>
@@ -191,7 +191,7 @@
   <div id="app" class="h-full w-full flex flex-col md:flex-row overflow-hidden bg-notion-bg"></div>
 
   <script>
-(()=>{const K='notion_workspace_v3_en';try{const raw=localStorage.getItem(K);if(!raw)return;
+(()=>{const K=DDKey;try{const raw=localStorage.getItem(K);if(!raw)return;
 try{const d=JSON.parse(raw);if(['tasks','projects','events','categories','tags'].every(k=>Array.isArray(d[k]))&&d.preferences)return}catch(e){}
 const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setItem(key,raw)}catch(e){console.warn(e)}})();
 </script>
@@ -501,7 +501,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         parseISODate,
         addDays,
         includesDay(item, day) {
-          const start=item.date || item.dueDate;
+          const start=item.date || item.dueDate || item.deadlineDate;
           return Boolean(start && day>=start && day<=(item.endDate || start));
         },
         getTodayISO,
@@ -887,7 +887,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
      * ============================================================================
      */
     const Services = (() => {
-      const STORAGE_KEY = 'notion_workspace_v3_en';
+      const STORAGE_KEY = DDKey;
 
       class LocalStorageRepository extends TypesAndContracts.IWorkspaceRepository {
         loadSnapshot() {
@@ -1020,6 +1020,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             const diff = PRIORITY_META[a.priority].order - PRIORITY_META[b.priority].order;
             if (diff !== 0) return diff;
           }
+          if(sortBy==='deadline')return ((a.deadlineDate||'9999')+(a.deadlineTime||'23:59')).localeCompare((b.deadlineDate||'9999')+(b.deadlineTime||'23:59'));
           if (sortBy === 'title') {
             return a.title.localeCompare(b.title, 'en');
           }
@@ -1054,7 +1055,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       function getTasksForDate(tasks, targetISO, todayISO = CalendarLogic.getTodayISO()) {
         if (targetISO === todayISO) {
           return sortTasks(
-            tasks.filter((t) => t.dueDate && t.dueDate <= todayISO && (!t.completed || t.dueDate === todayISO) && (window.PLShow ? PLShow(t) : !t.completed)),
+            tasks.filter((t) => ((t.dueDate && t.dueDate <= todayISO && (!t.completed || t.dueDate === todayISO)) || (t.deadlineDate && t.deadlineDate<=todayISO && (!t.completed||t.deadlineDate===todayISO))) && (window.PLShow ? PLShow(t) : !t.completed)),
             'dueDate'
           );
         }
@@ -1551,7 +1552,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             description: (data.description || '').trim(),
             completed: false,
             completedAt: null,
-            dueDate: data.dueDate || null,
+            deadlineDate:data.deadlineDate||null,deadlineTime:data.deadlineTime||null,reminder:data.reminder||null,dueDate: data.dueDate || null,
             endDate: data.dueDate && data.endDate>=data.dueDate ? data.endDate : null,
             startTime: data.startTime || null,
             durationMinutes: Number(data.durationMinutes) || 30,
@@ -1597,6 +1598,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const idx = state.tasks.findIndex((t) => t.id === id);
           if (idx === -1) return;
           const prior=state.tasks[idx];
+          if("deadlineDate" in patch&&!patch.deadlineDate)patch.deadlineTime=null;
           if('dueDate' in patch && prior.endDate && !('endDate' in patch)){
             const days=(Date.parse(prior.endDate)-Date.parse(prior.dueDate))/86400000;
             patch={...patch,endDate:patch.dueDate && Number.isFinite(days)?CalendarLogic.addDays(patch.dueDate,Math.max(0,days)):null};
@@ -1692,7 +1694,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const start = data.startTime || '10:00';
           const defaultEnd = CalendarLogic.minutesToTime(CalendarLogic.timeToMinutes(start) + (Number(data.durationMinutes) || 60));
           const newEvent = {
-            id: generateId('evt'),
+            id: generateId('evt'),linkedTaskId:data.linkedTaskId||null,
             title: data.title.trim(),
             description: (data.description || '').trim(),
             date: data.date || CalendarLogic.getTodayISO(),
@@ -1889,7 +1891,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       };
 
       applyThemeClass();
-      return { state, subscribe, actions, showToast };
+      return { state, subscribe, actions, showToast, receive(data){undoStack.length=0;Object.assign(state,data);persist();notify(false)} };
     })();
 
     /**
@@ -1977,7 +1979,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               <input class="notion-checkbox" type="checkbox" data-action="toggle-task" data-id="${task.id}" ${done?'checked':''} aria-label="${done?'Reopen':'Complete'} ${esc(task.title)}">
             </div>
             <div data-action="open-task" data-id="${task.id}" class="list-content" role="button" tabindex="0">
-              <div class="list-title"><span>${esc(task.title)}</span>${meta.length?`<small>${esc(meta.join(' · '))}</small>`:''}</div>
+              <div class="list-title"><span>${esc(task.title)} ${deadlineBadge(task)}</span>${meta.length?`<small>${esc(meta.join(' · '))}</small>`:''}</div>
               <div class="list-project">${project?`<span title="${esc(project.name)}">${esc(project.name)}</span>`:'—'}</div>
               <div class="list-date ${isOverdue?'late':''}">${date?esc(CalendarLogic.formatRelativeDate(date,todayISO)):'—'}${time?`<small>${esc(time)}</small>`:''}</div>
               <div class="list-length">${durationLabel||'—'}</div>
@@ -2029,7 +2031,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   <span class="text-xs font-semibold shrink-0" style="color: ${project.color};">${esc(projectHandle)}</span>
                 ` : ''}
                 <span class="text-sm leading-snug break-words ${task.completed ? 'line-through text-notion-text font-medium' : 'text-notion-text font-medium'}">
-                  ${esc(task.title)}
+                  ${esc(task.title)} ${deadlineBadge(task)}
                 </span>
               </div>
 
@@ -2385,7 +2387,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         for (let i = 0; i < 7; i++) {
           const iso = CalendarLogic.addDays(todayISO, i);
           const dayTasks = TaskLogic.sortTasks(
-            state.tasks.filter((t) => (window.PLShow ? PLShow(t) : !t.completed) && CalendarLogic.includesDay(t,iso)),
+            state.tasks.filter((t) => (window.PLShow ? PLShow(t) : !t.completed) && (CalendarLogic.includesDay(t,iso)||t.deadlineDate===iso)),
             'dueDate'
           );
           const dayEvents = state.events.filter((e) => CalendarLogic.includesDay(e,iso));
@@ -2492,7 +2494,10 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         }
 
         const filteredEvents = state.events.filter((e) => streams[e.stream || 'work'] !== false);
-        const filteredTasks = streams.tasks ? state.tasks : [];
+        const filteredTasks = streams.tasks ? state.tasks.flatMap(t=>{
+          if(!t.deadlineDate||CalendarLogic.includesDay(t,t.deadlineDate))return [t];
+          return [t,{...t,dueDate:t.deadlineDate,endDate:null,startTime:null,deadlineOnly:true}];
+        }) : [];
 
         return `
           <div data-calendar-mode="${mode}" class="h-full flex bg-notion-bg animate-clean-fade overflow-hidden">
@@ -2812,7 +2817,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   <option value="all" ${filters.status === 'all' ? 'selected' : ''}>All statuses</option>
                 </select>
                 <select data-filter-select="sortBy" class="px-2.5 py-1.5 text-xs rounded-lg border border-notion-border bg-notion-bg text-notion-text">
-                  <option value="dueDate" ${filters.sortBy === 'dueDate' ? 'selected' : ''}>Sort: Due date</option>
+                  <option value="dueDate" ${filters.sortBy === 'dueDate' ? 'selected' : ''}>Sort: Work date</option>
+                  <option value="deadline" ${filters.sortBy==='deadline'?'selected':''}>Sort: Deadline</option>
                   <option value="priority" ${filters.sortBy === 'priority' ? 'selected' : ''}>Sort: Priority</option>
                   <option value="title" ${filters.sortBy === 'title' ? 'selected' : ''}>Sort: Alphabetical</option>
                   <option value="createdAt" ${filters.sortBy === 'createdAt' ? 'selected' : ''}>Sort: Recently added</option>
@@ -3094,7 +3100,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 <button data-action="open-context-btn" data-context-type="task" data-context-id="${t.id}" aria-label="Task actions">${icon('more-horizontal')}</button>
                </div>
                <button data-action="open-task" data-id="${t.id}" class="card-open">
-                <strong>${esc(t.title)}</strong>
+                <strong>${esc(t.title)} ${deadlineBadge(t)}</strong>
                 ${t.description?`<span>${esc(t.description)}</span>`:''}
                 <small>${icon('calendar-days')}${t.dueDate?CalendarLogic.formatShortMonthDay(t.dueDate):'No due date'}${t.startTime?' · '+CalendarLogic.formatTime(t.startTime,state.preferences.timeFormat):''}</small>
                </button>
@@ -3248,8 +3254,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       // 9. SETTINGS VIEW
       function renderSettingsView(state) {
         const tab=state.ui.section||'general',prefs=state.preferences;
-        const label=prefs.displayName||'Local profile';
-        const profile=`<daily-desk-account></daily-desk-account><section class="prefs-box"><div class="profile-id"><b>${esc(Array.from(label)[0].toUpperCase())}</b><div><h2>${esc(label)}</h2><p>Local profile · This device</p></div></div>
+        const label=prefs.displayName||(DDOwner?'Daily Desk':'Local profile');
+        const profile=`<daily-desk-account></daily-desk-account><section class="prefs-box"><div class="profile-id"><b>${esc(Array.from(label)[0].toUpperCase())}</b><div><h2>${esc(label)}</h2><p>${DDOwner?'Account profile':'Local profile · This device'}</p></div></div>
           <form id="local-profile"><label>Display name<input name="displayName" maxlength="60" value="${esc(prefs.displayName||'')}" required></label>
           <label>Email (optional)<input name="profileEmail" type="email" value="${esc(prefs.profileEmail||'')}"></label>
           <button type="submit">Save profile</button></form></section>`;
@@ -3485,10 +3491,11 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
                   <div class="task-attrs space-y-3 pt-2 border-t border-notion-border text-xs">
                     <div class="flex items-center justify-between gap-3">
-                      <span class="text-notion-muted flex items-center gap-1.5 w-28 shrink-0">${icon('calendar', 'w-3.5 h-3.5')} Due date</span>
-                      <input type="date" aria-label="From date" data-task-edit="dueDate" data-id="${task.id}" value="${task.dueDate || ''}"
+                      <span class="text-notion-muted flex items-center gap-1.5 w-28 shrink-0">${icon('calendar', 'w-3.5 h-3.5')} Work date</span>
+                      <input type="date" aria-label="Work date" data-task-edit="dueDate" data-id="${task.id}" value="${task.dueDate || ''}"
                              class="flex-1 px-2.5 py-1.5 rounded-lg border border-notion-border bg-notion-bg text-notion-text" />
-                    </div><label class="flex items-center justify-between gap-3">Until<input type="date" data-task-edit="endDate" data-id="${task.id}" min="${task.dueDate||''}" value="${task.endDate||''}"></label>
+                    </div><label class="flex items-center justify-between gap-3">Work ends<input type="date" data-task-edit="endDate" data-id="${task.id}" min="${task.dueDate||''}" value="${task.endDate||''}"></label>
+                    ${planningFields(task)}
 
                     <div class="flex items-center justify-between gap-3">
                       <span class="text-notion-muted flex items-center gap-1.5 w-28 shrink-0">${icon('clock', 'w-3.5 h-3.5')} Start time</span>
@@ -3655,9 +3662,9 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                     <textarea name="description" rows="2" placeholder="Optional notes or details..."
                               class="w-full px-3 py-2 rounded-lg border border-notion-border bg-notion-subtle/40 text-notion-text focus:outline-none focus:border-notion-text resize-none"></textarea>
                   </div>
-                  <div class="grid grid-cols-3 gap-2.5">
+                  ${planningFields(null)}<div class="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label>From<input type="date" name="dueDate" value="${defaultDate}" class="w-full px-2.5 py-1.5 rounded-lg border border-notion-border bg-notion-bg" /></label><label>Until<input type="date" name="endDate"></label>
+                      <label>Work date<input type="date" name="dueDate" value="${defaultDate}" class="w-full px-2.5 py-1.5 rounded-lg border border-notion-border bg-notion-bg" /></label><label>Work ends<input type="date" name="endDate"></label>
                     </div>
                     <div>
                       <label class="block text-[11px] text-notion-muted mb-1">Start time</label>
@@ -4726,7 +4733,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             } else {
               Store.actions.createTask({
                 title: parsed.cleanTitle,repeat:parsed.repeat,endDate:parsed.endDate,
-                dueDate: finalDate,
+                dueDate: parsed.deadlineDate?parsed.dueDate:finalDate,deadlineDate:parsed.deadlineDate,deadlineTime:parsed.deadlineTime,
                 startTime: parsed.startTime || null,
                 durationMinutes: parsed.durationMinutes || 30,
                 priority: parsed.priority || 'none',
@@ -4743,7 +4750,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               status: Store.state.ui.modal?.payload?.status || 'todo',
               title,
               description: fd.get('description'),
-              endDate: fd.get('endDate'),dueDate: fd.get('dueDate') || null,
+              deadlineDate:fd.get('deadlineDate'),deadlineTime:fd.get('deadlineTime'),reminder:fd.get('reminder'),endDate: fd.get('endDate'),dueDate: fd.get('dueDate') || null,
               startTime: fd.get('startTime') || null,
               durationMinutes: fd.get('durationMinutes') || 30,
               priority: fd.get('priority') || 'none',

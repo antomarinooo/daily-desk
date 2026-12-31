@@ -269,3 +269,22 @@ daily-desk-account b svg{width:15px;height:15px;stroke-width:1.8}
 
 .nlp-warning{font-size:12px;line-height:1.45;color:#975218;background:#fdf4e5;border-radius:6px;padding:7px 10px}
 #x-chips .nlp-warning{flex-basis:100%}
+
+#app .dd-limit{display:inline-block;vertical-align:middle;white-space:nowrap;font-size:10px;line-height:15px;font-weight:600;border-radius:5px;background:#fff1cf;color:#855300;padding:0 5px}
+#app .dd-limit.urgent{background:#ffe2e2;color:#a42c3b}
+#app .plan-heading,#app #x-scroll .day-lane .day-chip>.plan-heading{display:flex;align-items:flex-start;gap:5px;line-height:1.35}
+#app .plan-heading>span,#app .month-stack .month-entry>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#app #x-scroll .day-lane .day-chip,#app .range-days [data-drag-type],#app .month-stack .month-entry{padding:5px 7px;box-sizing:border-box;min-width:0;line-height:1.35;align-items:flex-start}
+#app #x-scroll .plan-heading input.notion-checkbox,#app :is(.month-entry,.plan-heading) input.notion-checkbox{display:block;flex:0 0 12px;width:12px!important;height:12px!important;margin:calc(.675em - 6px) 0 0!important;padding:0;align-self:flex-start}
+#app .month-stack .month-entry{flex-wrap:wrap;gap:2px 5px}
+#app .month-stack .month-entry small{display:none}
+#app .month-stack .month-entry>span{flex:1 1 0}
+#app [data-drag-type=task]:has(>.plan-heading)>.opacity-75{padding-left:17px}
+#app .dd-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px}
+.dd-fields label,.dd-blocks{display:grid;gap:6px;min-width:0}
+.dd-fields small{grid-column:1/-1;color:var(--text-secondary);font-size:11px;line-height:1.4}
+#app :is(.dd-fields,.dd-blocks) :is(input,select,button){border:1px solid #8884;padding:6px;border-radius:7px;min-width:0;background:transparent;color:inherit;font-size:12px}
+.dd-blocks>div{display:flex;justify-content:space-between;gap:4px}
+.dd-blocks input[type=number]{width:54px}
+.dd-blocks button[data-slot=add]{background:#16765c!important;color:white!important}
+[data-boundary]:has(form[data-form=create-task-modal]){max-height:90dvh;overflow:auto}

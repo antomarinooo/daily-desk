@@ -1,5 +1,5 @@
 (() => {
-const K='notion_workspace_v3_en', S=Store.state, C=CalendarLogic;
+const K=DDKey, S=Store.state, C=CalendarLogic;
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
 const uid=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -36,7 +36,7 @@ function recur(){
     let next=step(base,t.repeat,t.repeatDay);
     while(next<today)next=step(next,t.repeat,t.repeatDay);
     t.spawned=true; changed=true;
-    S.tasks.push({...t,id:uid('task'),dueDate:next,endDate:shiftedEnd(base,t.endDate,next),completed:false,completedAt:null,status:'todo',spawned:false,
+    S.tasks.push({...t,id:uid('task'),dueDate:next,deadlineDate:t.deadlineDate?C.addDays(next,(Date.parse(t.deadlineDate)-Date.parse(base))/86400000):null,endDate:shiftedEnd(base,t.endDate,next),completed:false,completedAt:null,status:'todo',spawned:false,
       subtasks:(t.subtasks||[]).map(s=>({...s,completed:false}))});
   });
   // Events are materialised up to 6 months ahead

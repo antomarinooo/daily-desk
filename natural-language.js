@@ -122,7 +122,17 @@
         if(!dateRange&&!r.warning){
           const due=scan('(?:hasta|until|by|deadline:?|fecha limite:?|a mas tardar(?: el)?)\\s+('+withArticle+'|el\\s+\\d{1,2})');
           if(due){
-            const value=datePart(due[1]);if(value){r.dueDate=value;deadline=true;remove(due)}else r.warning='Check the deadline date.';
+            const value=datePart(due[1]);
+            if(skip.has('deadline')){r.literalDeadline=s.slice(due.index,due.index+due[0].length);remove(due)}
+            else if(value){
+              r.deadlineDate=value;deadline=true;
+              const suffix=normalize(s).slice(due.index+due[0].length);
+              const at=!skip.has('time')&&suffix.match(new RegExp('^\\s+(?:a las?|at)\\s+('+clock+')'+timeEnd,'iu'));
+              if(at&&clockPart(at[1])){
+                r.deadlineTime=clockPart(at[1]);due[0]+=at[0];
+              }
+              remove(due);
+            }else r.warning='Check the deadline date.';
           }
         }
       }
@@ -173,7 +183,11 @@
       }
       r.overnight=Boolean(timeRange&&!r.endDate&&r.endTime&&r.endTime<=r.startTime);
       if(r.overnight&&r.dueDate)r.endDate=C.addDays(r.dueDate,1);
-      if(r.dueDate)token('date',dateRange?r.dueDate+' → '+r.endDate:(deadline?'Deadline: ':'')+C.formatRelativeDate(r.dueDate,today));
+      if(deadline){
+        token('deadline','Deadline: '+C.formatRelativeDate(r.deadlineDate,today)+(r.deadlineTime?' '+r.deadlineTime:''));
+        if(!r.deadlineTime&&!r.dueDate&&r.startTime&&!timeRange){r.deadlineTime=r.startTime;r.startTime=null}
+      }
+      if(r.dueDate)token('date',dateRange?r.dueDate+' → '+r.endDate:C.formatRelativeDate(r.dueDate,today));
       if(!skip.has('duration')&&!timeRange){
         const dur=scan('(?:(?:for|por|durante)\\s+)?(?:una hora y media|hora y media|an hour and a half|media hora|half an hour|una hora|an hour|\\d+\\s*h\\s*\\d{1,2}\\s*m(?:in)?|\\d+(?:[.,]\\d+)?\\s*(?:horas?|hours?|hrs?|h|minutos?|minutes?|mins?|min|m))');
         if(dur){
@@ -201,6 +215,7 @@
       }
       r.cleanTitle=clean(s);
       if(!r.cleanTitle){r.cleanTitle=raw.trim();if(r.tokens.length)r.warning='Add a title before saving.'}
+      if(r.literalDeadline)r.cleanTitle=clean(r.cleanTitle+' '+r.literalDeadline);
       r.suggestEvent=forced?forced==='event':!skip.has('type')&&!deadline&&!/^(?:hacer|do)\b/i.test(r.cleanTitle)&&(dateRange||timeRange||Boolean(r.startTime&&/\b(meeting|call|sync|standup|interview|appointment|lunch|dinner|demo|workshop|reunion|llamada|cita|junta|almuerzo|cena|entrevista|clase|taller)\b/i.test(normalize(r.cleanTitle))));
       r.allDay=Boolean(r.suggestEvent&&(dateRange||forced==='event'&&r.dueDate)&&!r.startTime);
       r.deadline=deadline;

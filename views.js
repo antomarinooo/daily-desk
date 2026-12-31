@@ -22,10 +22,10 @@ function body(k,x){
   const f=t=>C.formatTime(t,S.preferences.timeFormat), proj=S.projects.find(p=>p.id===x.projectId);
   const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&x.badgeLabel,cfg.project&&proj?.name,cfg.priority&&k==='task'&&x.priority!=='none'&&x.priority].filter(Boolean);
   const check=k==='task'?`<input type="checkbox" class="notion-checkbox !w-3 !h-3 mr-1" ${x.completed?'checked':''} data-action="toggle-task" data-id="${x.id}">`:'';
-  return `<div class="font-semibold leading-tight ${x.completed?'line-through opacity-60':''}">${check}${esc(x.title)}</div>`+
+  return `<div class="plan-heading font-semibold leading-tight ${x.completed?'line-through opacity-60':''}">${check}<span>${esc(x.title)} ${deadlineBadge(x)}</span></div>`+
     (bits.length?`<div class="opacity-75 text-[10px]">${esc(bits.join(' · '))}</div>`:'')+(cfg.desc&&x.description?`<div class="opacity-75 text-[10px]">${esc(x.description)}</div>`:'');
 }
-const attrs=(k,x)=>`data-complete="${!!x.completed}" role="button" tabindex="0" draggable="false" data-drag-type="${k}" data-drag-id="${x.id}" data-context-type="${k}" data-context-id="${x.id}" data-action="open-${k}" data-id="${x.id}"`;
+const attrs=(k,x)=>`${x.deadlineOnly?'data-deadline-only="true"':''} data-complete="${!!x.completed}" role="button" tabindex="0" draggable="false" ${x.deadlineOnly?'':'data-drag-type="'+k+'" data-drag-id="'+x.id+'"'} data-context-type="${k}" data-context-id="${x.id}" data-action="open-${k}" data-id="${x.id}"`;
 const pad=()=>cfg.density==='compact'?'px-1 py-0':'px-2 py-1';
 
 /* Time grid for week and day, with overlapping items side by side */
@@ -73,7 +73,7 @@ window.PLMonth=(state,anchor,today,events,tasks)=>{
   const when=x.allDay?'All day':x.startTime?time(x.startTime)+(full&&x.endTime?' – '+time(x.endTime):''):'Anytime';
   return `<div class="month-entry" ${attrs(k,x)} style="${paint(colorOf(k,x))}">
     ${k==='task'?`<input class="notion-checkbox" type="checkbox" aria-label="Toggle ${esc(x.title)}" data-action="toggle-task" data-id="${x.id}" ${x.completed?'checked':''}>`:''}
-    <span>${esc(x.title)}</span><small>${when}</small>${full&&k==='event'?durationGrip(x):''}</div>`;
+    <span>${esc(x.title)} ${deadlineBadge(x)}</span><small>${when}</small>${full&&k==='event'?durationGrip(x):''}</div>`;
  };
  if(!cells[35].isCurrentMonth)cells.splice(35);
  return `<div class="month-shell"><div class="month-grid">

@@ -1,5 +1,5 @@
 (() => {
-const C=CalendarLogic,S=Store.state,K='notion_workspace_v3_en';
+const C=CalendarLogic,S=Store.state,K=DDKey;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -35,10 +35,10 @@ function quickAdd(def={}){
     if('more' in b.dataset){const r=parse(),event=type?type==='event':r.suggestEvent;
       if(r.warning==='Add a title before saving.')return;
       box.remove();
-      Store.actions.openModal(event?'createEvent':'createTask',{allDay:!!r.allDay,defaultDate:r.dueDate||def.date||C.getTodayISO(),status:def.status,defaultProject:r.projectId||def.project});
+      Store.actions.openModal(event?'createEvent':'createTask',{allDay:!!r.allDay,defaultDate:r.dueDate||(r.deadlineDate?'':def.date||C.getTodayISO()),status:def.status,defaultProject:r.projectId||def.project});
       const editor=document.querySelector('form[data-form="create-'+(event?'event':'task')+'-modal"]');
       if(editor){
-        const values={endDate:r.endDate,title:r.cleanTitle||q.value,startTime:r.startTime||def.time,durationMinutes:r.durationMinutes,priority:r.priority};
+        const values={deadlineDate:r.deadlineDate,deadlineTime:r.deadlineTime,endDate:r.endDate,title:r.cleanTitle||q.value,startTime:r.startTime||def.time,durationMinutes:r.durationMinutes,priority:r.priority};
         for(const [name,value] of Object.entries(values)){
           const field=editor.elements.namedItem(name);
           if(field&&value&&(!field.options||Array.from(field.options).some(o=>o.value===String(value))))field.value=value;
@@ -52,7 +52,7 @@ function quickAdd(def={}){
     if(r.warning==='Add a title before saving.')return;
     const data={allDay:!!r.allDay,endDate:r.endDate,endTime:r.endTime||undefined,repeat:r.repeat,title:r.cleanTitle,projectId:r.projectId||def.project||null,priority:r.priority||'none',tagIds:r.tagIds||[],durationMinutes:r.durationMinutes||(ev?60:30),startTime:r.startTime||def.time||null};
     if(ev)Store.actions.createEvent({...data,endDate:r.endDate||(r.overnight?C.addDays(r.dueDate||def.date||C.getTodayISO(),1):null),date:r.dueDate||def.date||C.getTodayISO(),startTime:data.startTime||'10:00',stream:'work',color:'#2383E2',badgeLabel:'Event'});
-    else Store.actions.createTask({...data,status:def.status,dueDate:r.dueDate||def.date||(data.startTime?C.getTodayISO():null)});
+    else Store.actions.createTask({...data,status:def.status,deadlineDate:r.deadlineDate,deadlineTime:r.deadlineTime,dueDate:r.dueDate||(r.deadlineDate?null:def.date||(data.startTime?C.getTodayISO():null))});
     if(again){q.value='';type=null;ignored.length=0;update();q.focus()}else box.remove();
   };
   update();q.focus();

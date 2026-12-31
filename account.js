@@ -19,13 +19,14 @@ const recovering=callback.searchParams.has('account-reset')||new URLSearchParams
 const returning = callback.searchParams.has('account-confirm');
 const expired = [callback.searchParams, new URLSearchParams(location.hash.slice(1))]
   .some(params => params.get('error_code') === 'otp_expired');
-let auth, session, mode, email = '', busy = false, opener;
+let client, auth, session, mode, email = '', busy = false, opener;
 let clientPromise;
 function connect() {
   return clientPromise ??= import('https://esm.sh/@supabase/supabase-js@2.49.8').then(module => {
-    auth = module.createClient(projectUrl, publishableKey).auth;
+    client = module.createClient(projectUrl, publishableKey);auth=client.auth;
     auth.onAuthStateChange((event, next) => {
       session = next;
+      if(!recovering&&event!=='INITIAL_SESSION')setTimeout(()=>DDCloud.login(client,session?.user),0);
       refreshEntries();
       if(dialog.open&&!busy){
         if(!session&&['account','update'].includes(mode))render('login');
@@ -94,7 +95,7 @@ function render(next){
     <button type="submit" class="account-primary">${action}</button></fieldset></form>
     <p role="status" class="account-status"></p>
     ${account||update?'':`<p class="account-switch">${login?'New here?':signup?'Already have an account?':''} <button type="button" data-switch="${login?'signup':'login'}">${login?'Create account':signup?'Log in':'Back to log in'}</button></p>`}
-    <small>Tasks and projects stay on this device. Google Calendar syncs events separately.</small>`;
+    <small>${account?'<span data-cloud-status>'+DDCloud.status+'</span>':'Log in to sync tasks, events and projects across devices.'}</small>`;
   dialog.querySelector('.account-intro').textContent=description[mode];
   const form=dialog.querySelector('form');
   if(form.elements.email)form.elements.email.value=email;
@@ -153,7 +154,7 @@ async function submit(event){
     else if(action==='pending'){render('pending');message('Confirmation requested. Check your inbox.')}
     else if(action==='signup'&&!result.data.session)render('pending');
     else{
-      dialog.close();email='';
+      dialog.close();email='';if(action==='update')location.reload();
       announce(action==='account'?'Logged out on this device.':action==='update'?'Password updated.':'You’re logged in.');
     }
   }catch(err){
@@ -170,6 +171,7 @@ dialog.onclose=()=>{if(!dialog.open){dialog.replaceChildren();opener?.focus()}};
 connect().then(async api=>{
   const {data}=await api.getSession();
   session=data.session;refreshEntries();
+  if(!recovering)setTimeout(()=>DDCloud.login(client,session?.user),0);
   if(!returning&&!expired&&!recovering)return;
   if(recovering){
     openPanel(null,session&&!expired?'update':'forgot');

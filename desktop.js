@@ -105,7 +105,7 @@ const Desk=(()=>{
       return `<details data-folder="${i}" ${closed.has(i)?'':'open'}><summary>${icon('chevron-right')}${name}<small>${rows.length}</small></summary>
        <div>${rows.map(t=>`<div class="todo-item" data-complete="${!!t.completed}" data-drag-type="task" data-drag-id="${esc(t.id)}" data-context-id="${esc(t.id)}" data-context-type="task">
         <input type="checkbox" class="notion-checkbox" ${t.completed?'checked':''} aria-label="${t.completed?'Reopen':'Complete'} task" data-action="toggle-task" data-id="${esc(t.id)}">
-        <div role="button" tabindex="0" data-action="open-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}</div>${icon('grip-vertical')}
+        <div role="button" tabindex="0" data-action="open-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)} ${deadlineBadge(t)}</div>${icon('grip-vertical')}
        </div>`).join('')}</div>
        ${!i?`<button class="todo-new" data-action="open-modal" data-modal="createTask">${icon('plus')} New task</button>`:''}
       </details>`
