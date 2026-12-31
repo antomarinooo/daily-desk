@@ -169,6 +169,7 @@ const DeskPanels=(()=>{
   }
   function destination(x,y,node){
     const area=node.closest('[data-calendar-mode]').getBoundingClientRect();
+    x=Math.max(area.left,Math.min(x,area.right-1));
     const columns=[...document.querySelectorAll('.dock-column')];
     const mobile=innerWidth<768;
     const column=columns.find(c=>{const r=c.getBoundingClientRect();return x>=r.left&&x<=r.right&&r.width});
