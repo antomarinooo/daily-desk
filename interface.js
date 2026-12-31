@@ -62,10 +62,10 @@ const PlanUI=(()=>{
           const source=next.outerHTML;
           if(reuse&&part.surfaces.get(selector)!==source){
             const prior=root.querySelector(selector);
-            const top=prior.querySelector('.todo-scroll')?.scrollTop;
+            const positions=new Map([...prior.querySelectorAll('[data-panel-scroll]')].map(n=>[n.dataset.panelScroll,[n.scrollTop,n.scrollLeft]]));
             icons(next);
             prior.replaceWith(next);
-            if(top)next.querySelector('.todo-scroll').scrollTop=top;
+            for(const n of next.querySelectorAll('[data-panel-scroll]'))if(positions.has(n.dataset.panelScroll))n.scrollTo(...positions.get(n.dataset.panelScroll).reverse());
           }
           part.surfaces.set(selector,source);
         }
@@ -213,8 +213,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       for(const row of document.querySelectorAll('[data-complete][data-context-type=task]')){
         if(!changed.has(row.dataset.contextId)||!row.getClientRects().length)continue;
         const done=row.dataset.complete==='true';
-        row.animate([{opacity:done?1:.6},{opacity:done?.6:1}],ease);
-        row.querySelector('input[data-action=toggle-task]')?.animate([{scale:'.89'},{scale:'1.06'},{scale:'1'}],ease);
+        row.animate([{opacity:done?1:.78,translate:'0 0'},{opacity:.84,translate:'1px 0'},{translate:'0 0'}],ease);
+        row.querySelector('input[data-action=toggle-task]')?.animate([{scale:'.94'},{scale:'1.045'},{scale:'1'}],ease);
       }
     });
   });

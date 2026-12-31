@@ -80,7 +80,6 @@
  #app .task-attrs>div:has(>[data-task-edit]),#app .task-attrs>label{display:grid;align-items:center;grid-template-columns:100px minmax(0,1fr);gap:8px;font-size:12px;color:#66666c}
  #app .task-attrs>div>span{width:auto}
  #app .task-attrs [data-x-color]{width:40px;height:32px}
- #app .task-attrs [data-f=focus]{order:9;min-height:40px;background:#f5f5f7;border-radius:9px}
  #app .task-attrs [data-action=toggle-task-tag]{min-height:32px}
  #app .fixed.more-sheet>div{padding:12px 14px max(20px,env(safe-area-inset-bottom))}
  #app .more-sheet [data-view]{display:flex;align-items:center;width:100%;gap:12px;padding:12px;min-height:48px;font-size:15px}

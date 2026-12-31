@@ -12,9 +12,10 @@ const STREAM={work:'#2383E2',focus:'#0F7B6C',personal:'#6940A5'};
 
 function colorOf(k,x){
   const proj=S.projects.find(p=>p.id===x.projectId);
+  if(k==='event'&&x.customColor)return x.color;
   if(cfg.color==='project')return proj?.color||'#9B9A97';
   if(cfg.color==='priority')return PRI[x.priority||'none'];
-  if(cfg.color==='type')return k==='event'?STREAM[x.stream]||'#2383E2':'#D9730D';
+  if(cfg.color==='type')return k==='event'?TypesAndContracts.EVENT_STREAMS.find(c=>c.id===x.stream)?.color||STREAM[x.stream]||'#2383E2':'#D9730D';
   return x.color||(k==='event'?'#A96DE4':proj?.color||'#64A9DF');
 }
 const paint=c=>{const tone=TypesAndContracts.getSoftColorTokens(c);return cfg.fill==='solid'?`background:${c};border-color:${c};color:#fff`:cfg.fill==='outline'?`background:var(--bg-primary);border-color:${c};border-left-width:4px`:`background:${tone.soft};border-color:transparent;color:${tone.ink}`};
@@ -22,7 +23,7 @@ const deadlineMarker=x=>`<span class="dd-marker"><b>⚑ Deadline${x.deadlineTime
 function body(k,x){
   if(x.deadlineOnly)return deadlineMarker(x);
   const f=t=>C.formatTime(t,S.preferences.timeFormat), proj=S.projects.find(p=>p.id===x.projectId);
-  const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&x.badgeLabel,cfg.project&&proj?.name,cfg.priority&&k==='task'&&x.priority!=='none'&&x.priority].filter(Boolean);
+  const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&(x.badgeLabel==='Focus'?'Time block':x.badgeLabel),cfg.project&&proj?.name,cfg.priority&&k==='task'&&x.priority!=='none'&&x.priority].filter(Boolean);
   const check=k==='task'?`<input type="checkbox" class="notion-checkbox !w-3 !h-3 mr-1" ${x.completed?'checked':''} data-action="toggle-task" data-id="${x.id}">`:'';
   return `<div class="plan-heading font-semibold leading-tight ${x.completed?'line-through opacity-60':''}">${check}<span>${esc(x.title)} ${deadlineBadge(x)}</span></div>`+
     (bits.length?`<div class="opacity-75 text-[10px]">${esc(bits.join(' · '))}</div>`:'')+(cfg.desc&&x.description?`<div class="opacity-75 text-[10px]">${esc(x.description)}</div>`:'');
@@ -150,7 +151,7 @@ function sortDom(){
     const kids=[...p.children].filter(c=>c.dataset.contextId);if(!kids.length)return;
     const item=c=>find(c.dataset.contextType,c.dataset.contextId)||{id:'',title:''};
     kids.forEach(c=>{
-      if(!c.dataset.dragType){c.dataset.dragType=c.dataset.contextType;c.dataset.dragId=c.dataset.contextId}
+      if(!c.dataset.dragType&&!c.dataset.deadlineOnly){c.dataset.dragType=c.dataset.contextType;c.dataset.dragId=c.dataset.contextId}
       const hide=cfg.done==='hide'&&!!item(c).completed&&S.ui.currentView!=='completed'&&!(S.ui.currentView==='tasks'&&S.ui.taskFilters.status==='completed');
       if(hide!==(c.style.display==='none'))c.style.display=hide?'none':'';
     });

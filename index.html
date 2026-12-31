@@ -186,7 +186,7 @@
 
   <style>[data-drag-type]{-webkit-touch-callout:none}.x-drag{opacity:.4}</style>
 <style>.x-still .animate-clean-fade{animation:none!important}</style>
-<link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="desktop.css"><script src="desktop.js"></script><script src="interface.js"></script><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="polish.css"></head>
+<link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="desktop.css"><script src="panels.js"></script><script src="desktop.js"></script><script src="interface.js"></script><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="polish.css"></head>
 <body class="overflow-hidden select-none sm:select-auto">
   <div id="app" class="h-full w-full flex flex-col md:flex-row overflow-hidden bg-notion-bg"></div>
 
@@ -233,8 +233,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       ];
 
       const EVENT_STREAMS = [
-        { id: 'work', label: 'Work Events', color: '#2383E2' },
-        { id: 'focus', label: 'Focus Blocks', color: '#0F7B6C' },
+        { id: 'work', label: 'Meetings', color: '#2383E2' },
+        { id: 'focus', label: 'Schedule', color: '#0F7B6C' },
         { id: 'personal', label: 'Personal', color: '#6940A5' },
       ];
 
@@ -273,7 +273,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         PRIORITY_META,
         PROJECT_COLORS,
         PROJECT_ICONS,
-        get EVENT_STREAMS(){return Store.state.preferences.calendars || EVENT_STREAMS},
+        get EVENT_STREAMS(){return (Store.state.preferences.calendars || EVENT_STREAMS).map(c=>c.id==="focus"&&c.label==="Focus Blocks"?{...c,label:"Schedule"}:c)},
         getSoftColorTokens, EVENT_PALETTE,
         IWorkspaceRepository,
         ICalendarSyncService,
@@ -1111,7 +1111,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       const state = {
         ...persisted,
         ui: {
-          currentView: location.hash==='#calendar' ? 'calendar' : persisted.preferences.defaultView || 'today',
+          currentView: location.hash==='#calendar' ? 'calendar' : persisted.preferences.startPage || 'calendar',
           todaySelectedDate: todayISO,
           selectedProjectId: null,
           projectViewMode: 'kanban', // 'list' | 'kanban' | 'calendar'
@@ -1415,8 +1415,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         },
 
         openContextMenu(x, y, itemType, id) {
-          const menuWidth = 216;
-          const menuHeight = 290;
+          const menuWidth = 232;
+          const menuHeight = 332;
           const safeX = Math.min(x, window.innerWidth - menuWidth - 12);
           const safeY = Math.min(y, window.innerHeight - menuHeight - 12);
           state.ui.contextMenu = {
@@ -1621,12 +1621,12 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           notify(true);
         },
 
-        toggleTaskComplete(id) {
+        toggleTaskComplete(id, source) {
           const task = state.tasks.find((t) => t.id === id);
           if (!task) return;
           if (!task.completed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const controls = document.querySelectorAll('[data-action="toggle-task"][data-id="' + CSS.escape(id) + '"]');
-            const control = Array.from(controls).find(el => el.matches('input') && el.getClientRects().length);
+            const control = source?.matches("input")?source:Array.from(controls).find(el => el.matches('input') && el.getClientRects().length);
             if (control) {
               const rect = control.getBoundingClientRect();
               const mark = document.createElement('span');
@@ -1704,7 +1704,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             allDay: Boolean(data.allDay),
             color: data.color || '#2383E2',
             stream: data.stream || 'work',
-            badgeLabel: data.badgeLabel || 'Meeting',
+            badgeLabel: data.badgeLabel || 'Meeting',customColor:!!data.customColor,
             projectId: data.projectId || null,
             isLocalDemo: true,
             source: 'local_demo',
@@ -2324,7 +2324,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                         <div class="min-w-0">
                           <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/80 text-[10px] font-semibold mb-1" style="color: ${evt.color};">
                             <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${evt.color};"></span>
-                            <span>${esc(evt.badgeLabel || 'Event')}</span>
+                            <span>${esc(evt.badgeLabel==='Focus'?'Time block':evt.badgeLabel || 'Event')}</span>
                           </div>
                           <div class="text-sm font-semibold text-notion-text truncate">${esc(evt.title)}</div>
                           <div class="text-xs text-notion-muted mt-0.5">
@@ -3344,12 +3344,12 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                     <div class="text-xs font-medium text-notion-text">Default landing view</div>
                     <div class="text-[11px] text-notion-muted">Initial screen opened when launching the workspace.</div>
                   </div>
-                  <select data-pref-select="defaultView" class="px-2.5 py-1.5 text-xs rounded-lg border border-notion-border bg-notion-bg text-notion-text">
-                    <option value="today" ${prefs.defaultView === 'today' ? 'selected' : ''}>Today</option>
-                    <option value="upcoming" ${prefs.defaultView === 'upcoming' ? 'selected' : ''}>Upcoming</option>
-                    <option value="calendar" ${prefs.defaultView === 'calendar' ? 'selected' : ''}>Calendar</option>
-                    <option value="inbox" ${prefs.defaultView === 'inbox' ? 'selected' : ''}>Inbox</option>
-                    <option value="tasks" ${prefs.defaultView === 'tasks' ? 'selected' : ''}>All Tasks</option>
+                  <select data-pref-select="startPage" class="px-2.5 py-1.5 text-xs rounded-lg border border-notion-border bg-notion-bg text-notion-text">
+                    <option value="today" ${(prefs.startPage||'calendar') === 'today' ? 'selected' : ''}>Today</option>
+                    <option value="upcoming" ${(prefs.startPage||'calendar') === 'upcoming' ? 'selected' : ''}>Upcoming</option>
+                    <option value="calendar" ${(prefs.startPage||'calendar') === 'calendar' ? 'selected' : ''}>Calendar</option>
+                    <option value="inbox" ${(prefs.startPage||'calendar') === 'inbox' ? 'selected' : ''}>Inbox</option>
+                    <option value="tasks" ${(prefs.startPage||'calendar') === 'tasks' ? 'selected' : ''}>All Tasks</option>
                   </select>
                 </div>
 
@@ -4009,7 +4009,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   <button data-action="close-modal" class="text-notion-muted">${icon('x', 'w-4 h-4')}</button>
                 </div>
                 <div class="space-y-1">
-                  <button data-open-focus class="w-full flex items-center gap-3 px-3 py-3 text-sm">${icon('timer')} Focus</button>
+
                   ${items.map((it) => `
                     <button
                       data-action="navigate"
@@ -4127,11 +4127,13 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               <div
                 style="left: ${ctx.x}px; top: ${ctx.y}px;"
                 data-boundary
-                class="fixed w-48 rounded-xl border border-notion-border bg-notion-bg py-1.5 text-xs text-notion-text animate-clean-fade"
+                class="event-menu fixed rounded-xl border border-notion-border bg-notion-bg py-1.5 text-xs text-notion-text animate-clean-fade"
               >
                 <button data-action="open-event" tabindex="0" data-id="${evt.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
                   ${icon('panel-right-open', 'w-3.5 h-3.5 text-notion-muted')} Edit event
                 </button>
+                <div class="menu-colors" role="group" aria-label="Event color">${TypesAndContracts.EVENT_PALETTE.map(c=>`<button type="button" data-action="set-event-color" data-color="${c.hex}" data-id="${esc(evt.id)}" aria-pressed="${TypesAndContracts.getSoftColorTokens(evt.color).hex===c.hex}" aria-label="${c.name}" title="${c.name}" style="--swatch:${c.hex}"></button>`).join('')}</div>
+                <label class="menu-calendar">Calendar<select data-event-edit="stream" data-id="${esc(evt.id)}">${TypesAndContracts.EVENT_STREAMS.map(c=>`<option value="${esc(c.id)}" ${c.id===evt.stream?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label>
                 <button data-action="duplicate-event" data-id="${evt.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
                   ${icon('copy', 'w-3.5 h-3.5 text-notion-muted')} Duplicate
                 </button>
@@ -4386,7 +4388,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
             case 'toggle-task':
               e.stopPropagation();
-              Store.actions.toggleTaskComplete(id);
+              Store.actions.toggleTaskComplete(id,actionEl);
               break;
 
             case 'toggle-bulk-select':
@@ -4645,7 +4647,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             }
 
             case 'set-event-color':
-              Store.actions.updateEvent(id, { color: actionEl.getAttribute('data-color') });
+              Store.actions.closeContextMenu();Store.actions.updateEvent(id, { color: actionEl.getAttribute('data-color'),customColor:true }, 'Event color');
               break;
 
             case 'reset-filters':
@@ -4679,14 +4681,14 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         });
 
         // Right-click context menu
-        app.addEventListener('contextmenu', (e) => {
-          const target = e.target.closest('[data-context-type]');
-          if (!target) return;
-          e.preventDefault();
-          const itemType = target.getAttribute('data-context-type');
-          const id = target.getAttribute('data-context-id');
-          Store.actions.openContextMenu(e.clientX, e.clientY, itemType, id);
-        });
+        window.addEventListener('contextmenu', (e) => {
+          const target=e.target.closest('[data-context-type],[data-action="open-event"],[data-drag-type="event"]');
+          if(!target||!app.contains(target)||target.closest('[data-action=close-context-menu]'))return;
+          const type=target.dataset.contextType||'event',id=target.dataset.contextId||target.dataset.id||target.dataset.dragId;
+          if(!id||!['event','task'].includes(type))return;
+          e.preventDefault();e.stopPropagation();
+          Store.actions.openContextMenu(e.clientX,e.clientY,type,id);
+        },true);
 
         // Form Submissions (including NLP Quick Capture)
         app.addEventListener('submit', (e) => {
@@ -4769,8 +4771,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               startTime: fd.get('startTime'),
               endTime: fd.get('endTime'),
               allDay: fd.get('allDay') === 'on',
-              stream: fd.get('stream'),
-              color: fd.get('color'),
+              stream: fd.get('stream'),customColor:form.dataset.customColor==='true',
+              color: form.dataset.customColor?fd.get('color'):TypesAndContracts.EVENT_STREAMS.find(c=>c.id===fd.get('stream'))?.color||fd.get('color'),
               projectId: fd.get('projectId') || null,
               description: fd.get('description'),
             });
@@ -4783,7 +4785,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               name: fd.get('name'),
               description: fd.get('description'),
               icon: fd.get('icon') || 'folder',
-              color: fd.get('color'),
+              color: form.dataset.customColor?fd.get('color'):TypesAndContracts.EVENT_STREAMS.find(c=>c.id===fd.get('stream'))?.color||fd.get('color'),
               status: fd.get('status'),
               categoryId: fd.get('categoryId') || null,
               targetDate: fd.get('targetDate') || null,
@@ -4900,7 +4902,13 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const eventEditField = target.getAttribute('data-event-edit');
           if (eventEditField) {
             const id = target.getAttribute('data-id');
-            Store.actions.updateEvent(id, { [eventEditField]: target.value || null }, 'Edit event');
+            const patch={ [eventEditField]: target.value || null };
+            if(eventEditField==='stream'){
+              const event=Store.state.events.find(e=>e.id===id);
+              if(!event?.customColor)patch.color=TypesAndContracts.EVENT_STREAMS.find(c=>c.id===target.value)?.color||'#64A9DF';
+              Store.actions.closeContextMenu();
+            }
+            Store.actions.updateEvent(id, patch, 'Edit event');
             return;
           }
 
@@ -4953,7 +4961,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
           if (dropZone.hasAttribute('data-drop-kanban') && draggedPayload.itemType === 'task') {
             const newStatus = dropZone.getAttribute('data-drop-kanban');
-            Store.actions.moveTaskKanbanStatus(draggedPayload.id, newStatus);
+            if(dropZone.dataset.panelProject)Store.actions.updateTask(draggedPayload.id,{projectId:dropZone.dataset.panelProject,status:newStatus},'Move to project board');
+            else Store.actions.moveTaskKanbanStatus(draggedPayload.id, newStatus);
           } else if (dropZone.hasAttribute('data-drop-project') && draggedPayload.itemType === 'task') {
             const projectId = dropZone.getAttribute('data-drop-project');
             Store.actions.assignTaskToProject(draggedPayload.id, projectId);

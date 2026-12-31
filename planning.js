@@ -18,7 +18,7 @@ function planningFields(t){
   const total=blocks.reduce((sum,b)=>sum+Math.max(0,C.timeToMinutes(b.endTime)-C.timeToMinutes(b.startTime)),0);
   const today=C.getTodayISO();
   return fields+`<section class="dd-blocks" data-plan="${esc(t.id)}">
-   <strong>Focus blocks · ${total} / ${Number(t.durationMinutes)||30} min</strong>
+   <strong>Time blocks · ${total} / ${Number(t.durationMinutes)||30} min</strong>
    ${blocks.map(b=>`<div><button type="button" data-action="open-event" data-id="${esc(b.id)}">${esc(b.date)} · ${esc(b.startTime)} to ${esc(b.endTime)}</button><button type="button" data-remove-block="${esc(b.id)}" aria-label="Remove block">×</button></div>`).join('')}
    <div><input aria-label="Block date" type="date" value="${t.dueDate>=today?esc(t.dueDate):today}"><input type="time" aria-label="Block start" value="09:00"><input type="number" min="5" max="720" aria-label="Minutes" value="${Math.min(720,Math.max(5,Number(t.durationMinutes)-total||30))}"></div>
    <div><button type="button" data-slot="find">Next free slot</button><button type="button" data-slot="add">+ Add block</button></div><output aria-live="polite"></output>
@@ -61,5 +61,5 @@ document.addEventListener('click',ev=>{
   if(!blockFree(S,date.value,start,n,C)){out.value='Overlap or past midnight. Try Next free slot.';return}
   const end=C.minutesToTime(start+n);
   if(t.deadlineDate&&date.value+end>t.deadlineDate+(t.deadlineTime||'23:59')&&!confirm('This block ends after the deadline. Schedule anyway?'))return;
-  Store.actions.createEvent({title:t.title,linkedTaskId:t.id,projectId:t.projectId,date:date.value,startTime:time.value,endTime:end,stream:'focus',badgeLabel:'Focus',color:'#0F7B6C'});
+  Store.actions.createEvent({title:t.title,linkedTaskId:t.id,projectId:t.projectId,date:date.value,startTime:time.value,endTime:end,stream:'focus',badgeLabel:'Time block',color:'#0F7B6C'});
 },true);

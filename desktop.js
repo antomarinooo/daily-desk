@@ -1,5 +1,4 @@
 const Desk=(()=>{
- const closed=new Set();
  const modes={day:['1D','Day'],ndays:[null,'Multi-day'],week:['1W','Week'],'2week':['2W','2 weeks'],'3week':['3W','3 weeks'],month:['M','Month'],agenda:['A','Agenda']};
  const navWide=()=>document.documentElement.classList.contains('wide-nav');
  try{document.documentElement.classList.toggle('wide-nav',localStorage.getItem('planify_navigation')==='wide')}catch{}
@@ -80,7 +79,7 @@ const Desk=(()=>{
     ${item(navWide()?'Collapse sidebar':'Expand sidebar',icon('panel-left'),`data-action="toggle-sidebar" data-desk="expand" aria-expanded="${navWide()}"`,false,'nav-toggle')}
     ${item('Today',`<span class="day-icon">${new Date().getDate()}</span>`,'data-action="navigate" data-view="today"',state.ui.currentView==='today')}
     ${modal('Search','search','quickSearch')}
-    ${item('Focus',icon('timer'),'data-open-focus')}
+
     ${modal('New task','plus','createTask')}
     <hr>
     ${[['calendar','Calendar','calendar-days'],['inbox','Inbox','inbox'],['upcoming','Upcoming','calendar-clock'],['tasks','All tasks','list-checks'],['projects','Projects','layers'],['completed','Completed','circle-check']].map(view).join('')}
@@ -91,33 +90,16 @@ const Desk=(()=>{
     ${item('Switch theme',themeIcons(),'data-theme-toggle')}
 
     ${[['settings','Settings','settings']].map(view).join('')}
-   </div><desk-sync></desk-sync><daily-desk-account placement="${navWide()?'wide':'compact'}"></daily-desk-account></aside>`;
+   </div><div class="rail-profile"><daily-desk-account placement="${navWide()?'wide':'compact'}"></daily-desk-account><desk-sync></desk-sync></div></aside>`;
  }
- function tasks(state,week){
-   const list=state.tasks.filter(t=>!t.completed||window.PLDone?.()!=='hide');
-   const groups=[['Unscheduled',t=>!t.dueDate||!t.startTime],['This week',t=>week.some(d=>d.iso===t.dueDate)],['Later',t=>t.dueDate>week[6].iso],['Earlier',()=>true],['Completed',t=>t.completed]];
-   let rest=list;
-   return `<aside class="todo-pane">${grip("tasks")}
-    <div class="todo-title"><strong>Tasks</strong><button data-action="open-modal" data-modal="createTask" title="New task">${icon('plus')}</button><button data-desk="filters" title="Calendar and filters">${icon('list-filter')}</button></div>
-    <div class="todo-scroll overflow-y-auto">${groups.map(([name,test],i)=>{
-      const match=t=>name==='Completed'?t.completed:!t.completed&&test(t);const rows=rest.filter(match);rest=rest.filter(t=>!match(t));
-      if(!rows.length&&i)return '';
-      return `<details data-folder="${i}" ${closed.has(i)?'':'open'}><summary>${icon('chevron-right')}${name}<small>${rows.length}</small></summary>
-       <div>${rows.map(t=>`<div class="todo-item" data-complete="${!!t.completed}" data-drag-type="task" data-drag-id="${esc(t.id)}" data-context-id="${esc(t.id)}" data-context-type="task">
-        <input type="checkbox" class="notion-checkbox" ${t.completed?'checked':''} aria-label="${t.completed?'Reopen':'Complete'} task" data-action="toggle-task" data-id="${esc(t.id)}">
-        <div role="button" tabindex="0" data-action="open-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)} ${deadlineBadge(t)}</div>${icon('grip-vertical')}
-       </div>`).join('')}</div>
-       ${!i?`<button class="todo-new" data-action="open-modal" data-modal="createTask">${icon('plus')} New task</button>`:''}
-      </details>`
-    }).join('')}</div>
-    <button class="all-tasks" data-action="navigate" data-view="tasks">${icon('list-checks')} All tasks ${icon('arrow-up-right')}</button>
-   </aside>`;
- }
+ function tasks(state,week){return DeskPanels.render(state,week,grip('tasks'))}
  function toolbar(date,mode,iso){
    const thu=new Date(date);thu.setDate(date.getDate()+4-(date.getDay()||7));
    const week=Math.ceil(((Date.UTC(thu.getFullYear(),thu.getMonth(),thu.getDate())-Date.UTC(thu.getFullYear(),0,1))/86400000+1)/7);
    return `<div class="planner-bar">
-    <button data-desk="tasks" title="Toggle tasks">${icon('panel-left')}</button>
+    <button data-desk="tasks" title="Toggle panels" aria-label="Toggle panels">${icon('panel-left')}</button>
+    <button data-manage-calendars title="Calendars" aria-label="Calendars">${icon('calendar-range')}</button>
+    <button data-panel-add title="Add panel" aria-label="Add panel">${icon('panels-top-left')}</button>
     <label class="mobile-month">${date.toLocaleDateString("en",{month:"short",year:"numeric"})}<input aria-label="Choose date" type="date" value="${iso}" data-pick-day></label><button class="month-title" data-desk="filters">${date.toLocaleDateString('en',{month:'long',year:'numeric'})} ${icon('chevron-down')}</button>
     ${mode==='week'?`<span>W${week}</span>`:''}
     <div style="flex:1"></div>
@@ -128,16 +110,13 @@ const Desk=(()=>{
     <button class="new-event" data-action="open-modal" data-modal="createEvent" data-default-date="${iso}" title="New event">${icon('plus')}<span>Event</span></button>
    </div>`;
  }
- document.addEventListener('toggle',e=>{
-   if(e.target.matches('details[data-folder]'))closed[e.target.open?'delete':'add'](+e.target.dataset.folder);
- },true);
  document.addEventListener('change',e=>{if(e.target.matches("[data-pick-day]")&&e.target.value)Store.actions.setCalendarDate(e.target.value)});
  document.addEventListener('click',e=>{
    const b=e.target.closest('[data-desk],[data-pin]');
    if(b?.dataset.pin){Store.actions.setSelectedProject(b.dataset.pin)}
    const root=document.documentElement;
 
-   if(b?.dataset.desk==='tasks')root.classList.toggle('tasks-closed');
+   if(b?.dataset.desk==='tasks')root.classList.toggle(innerWidth<768?'mobile-panels':'tasks-closed');
    if(b?.dataset.desk==='filters')root.classList.toggle('filters-open');
    else if(!e.target.closest('.x-cal'))root.classList.remove('filters-open');
  });

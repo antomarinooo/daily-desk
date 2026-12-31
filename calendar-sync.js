@@ -73,7 +73,11 @@
     const loading=busy||queued||connecting;
     const label=loading?'Syncing Google Calendar':failed?message:!active?(saved?'Reconnect Google Calendar':'Google Calendar sync off'):lastSuccess?message:'Automatic sync active';
     el.dataset.status=loading?'loading':failed?'error':active?'active':'off';
-    el.textContent=loading?'◌':failed?'!':active?'✓':'○';
+    const content=loading?'Syncing':failed?'Check connection':active?'Synced':'Calendar off';
+    if(el.dataset.caption!==content){
+      el.dataset.caption=content;
+      el.innerHTML=`<i aria-hidden="true"></i><span>${content}</span>`;
+    }
     el.setAttribute('aria-label',label);el.title=label;
   }
   customElements.define('desk-sync',class extends HTMLElement {

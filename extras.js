@@ -154,7 +154,7 @@ function decorate(){
     if(f.querySelector('[name=repeat]')||!f.querySelector('[name=dueDate],[name=date]'))return;
     f.querySelector('[type=submit]')?.parentElement.insertAdjacentHTML('beforebegin',`<label class="block text-xs my-2">Repeat ${select('name="repeat"',REP,'')}</label>`);
   });
-  [['task','[data-task-edit=priority]',S.tasks],['event','[data-event-edit=stream]',S.events]].forEach(([kind,q,list])=>{
+  [['task','[data-task-edit=priority]',S.tasks],['event','.event-fields [data-event-edit=stream]',S.events]].forEach(([kind,q,list])=>{
     const el=document.querySelector(q);if(!el||document.querySelector(`[data-x-repeat=${kind}]`))return;
     const item=list.find(x=>x.id===el.dataset.id);
     el.parentElement.insertAdjacentHTML('afterend',`<label class="flex items-center gap-2 text-xs my-2">Repeat ${select(`data-x-repeat="${kind}" data-id="${el.dataset.id}"`,REP,item?.repeat)}</label>`);

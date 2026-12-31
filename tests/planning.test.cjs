@@ -68,3 +68,19 @@ test('two signed-in clients exchange edits, offline changes and deletes',async()
  assert.equal(a.Store.state.tasks[0].title,'Taller');assert.equal(b.Store.state.tasks[0].deadlineDate,'2027-01-01');
  b.Store.state.tasks=[];await b.poll();await a.poll();assert.equal(a.Store.state.tasks.length,0);
 });
+test('calendar home, filtered panels, projects, kanban and event menu',()=>{
+ ctx.innerWidth=1200;ctx.innerHeight=740;
+ run(read('panels.js'));
+ assert.equal(ctx.store.state.ui.currentView,'calendar');
+ const render=()=>run("DeskPanels.render(Store.state,CalendarLogic.getWeekDays(CalendarLogic.getTodayISO(),1),'')");
+ assert.match(render(),/Tasks/);
+ const s=ctx.store.state;
+ s.preferences.calendarPanels=[{kind:'tasks',id:'one',filter:'deadlines'},{kind:'projects',id:'two'},{kind:'kanban',id:'three',float:true}];
+ const result=render();
+ assert.match(result,/Deadlines/);assert.match(result,/data-drop-project/);assert.match(result,/data-drop-kanban="review"/);assert.match(result,/is-floating/);
+ const evt=s.events[0];ctx.store.actions.openContextMenu(1199,739,'event',evt.id);
+ const menu=run('Overlays.renderContextMenu(Store.state)');
+ assert.equal((menu.match(/set-event-color/g)||[]).length,10);
+ assert.match(menu,/Schedule/);assert.match(menu,/Meetings/);assert.doesNotMatch(menu,/Focus Blocks/);
+ assert.ok(s.ui.contextMenu.x<1000);
+});
