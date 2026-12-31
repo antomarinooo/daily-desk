@@ -2472,6 +2472,19 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       }
 
       // 3. CALENDAR VIEW (Reference #4: Mini Month Sidebar + Stream Checkboxes + Pastel Time Blocks + Current Time Pill)
+      function calendarItems(state,streams){
+        const filteredEvents = state.events.filter((e) => streams[e.stream || 'work'] !== false);
+        const filteredTasks = streams.tasks ? state.tasks.flatMap(t=>{
+          if(!t.deadlineDate||CalendarLogic.includesDay(t,t.deadlineDate))return [t];
+          return [t,{...t,dueDate:t.deadlineDate,endDate:null,startTime:null,deadlineOnly:true}];
+        }) : [];
+
+        return {filteredEvents,filteredTasks};
+      }
+      window.dayPreviewHTML=(state,date)=>{
+        const items=calendarItems(state,state.ui.visibleCalendarStreams);
+        return renderDayTimeline(state,date,CalendarLogic.getTodayISO(),items.filteredEvents,items.filteredTasks);
+      };
       function renderCalendarView(state) {
         const mode = state.ui.calendarMode;
         const anchorISO = state.ui.calendarAnchorDate;
@@ -2494,12 +2507,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           headerTitle = `${CalendarLogic.MONTHS_EN[anchorDate.getMonth()]} ${anchorDate.getFullYear()}`;
         }
 
-        const filteredEvents = state.events.filter((e) => streams[e.stream || 'work'] !== false);
-        const filteredTasks = streams.tasks ? state.tasks.flatMap(t=>{
-          if(!t.deadlineDate||CalendarLogic.includesDay(t,t.deadlineDate))return [t];
-          return [t,{...t,dueDate:t.deadlineDate,endDate:null,startTime:null,deadlineOnly:true}];
-        }) : [];
-
+        const {filteredEvents,filteredTasks}=calendarItems(state,streams);
         return `
           <div data-calendar-mode="${mode}" class="h-full flex bg-notion-bg overflow-hidden">
             ${Desk.tasks(state,weekDays)}
@@ -3631,7 +3639,11 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   </div>
                 </div>
 
-                <div class="event-scroll overflow-y-auto">${eventFields(state,evt,true)}</div>
+                <div class="event-scroll overflow-y-auto"><div class="event-command">
+                  <input data-event-command="${esc(evt.id)}" autocomplete="off" aria-label="Edit in natural language" enterkeyhint="done" placeholder="Mañana a las 15 por 1 hora">
+                  <button type="button" disabled>Apply</button>
+                  <output aria-live="polite"></output>
+                </div>${eventFields(state,evt,true)}</div>
               </aside>
             </div>
           `;
@@ -5063,7 +5075,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 <script src="extras.js"></script>
 <script src="views.js"></script>
 <script src="features.js"></script>
-<script src="more.js"></script><script src="polish.js"></script><script src="calendar-tools.js"></script><script src="calendar-sync.js"></script>
+<script src="event-edit.js"></script><script src="more.js"></script><script src="polish.js"></script><script src="calendar-tools.js"></script><script src="calendar-sync.js"></script>
 <script type="module" src="account.js"></script>
 </body>
 </html>

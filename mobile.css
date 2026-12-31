@@ -39,13 +39,13 @@
  #app [data-day-strip]{padding:5px 8px;gap:3px;background:white;display:flex;flex:none}
  #app [data-day-strip] button{padding:3px 0;min-height:43px;gap:1px}
  #app [data-calendar-mode]:not([data-calendar-mode=day]):not([data-calendar-mode=agenda]) [data-day-strip]{display:none}
- #app [data-calendar-mode=day] #x-scroll .day-head>button{display:none}
- #app [data-calendar-mode=day] #x-scroll .sticky{min-height:32px}
- #app [data-calendar-mode=day] #x-scroll .all-day{padding-top:8px}
- #app [data-calendar-mode=day] #x-scroll .day-lane:has(.day-chip){padding-right:30px}
- #app [data-calendar-mode=day] #x-scroll .day-head .day-add{top:6px;right:6px}
- #app #x-scroll .x-block{padding-inline:5px}
- #app #x-scroll .x-block input.notion-checkbox{width:15px!important;height:15px!important}
+ #app [data-calendar-mode=day] :is(#x-scroll,.day-preview) .day-head>button{display:none}
+ #app [data-calendar-mode=day] :is(#x-scroll,.day-preview) .sticky{min-height:32px}
+ #app [data-calendar-mode=day] :is(#x-scroll,.day-preview) .all-day{padding-top:8px}
+ #app [data-calendar-mode=day] :is(#x-scroll,.day-preview) .day-lane:has(.day-chip){padding-right:30px}
+ #app [data-calendar-mode=day] :is(#x-scroll,.day-preview) .day-head .day-add{top:6px;right:6px}
+ #app :is(#x-scroll,.day-preview) .x-block{padding-inline:5px}
+ #app :is(#x-scroll,.day-preview) .x-block input.notion-checkbox{width:15px!important;height:15px!important}
  #app .range-days>div{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:auto}
  #app .range-days [data-drop-date]{padding:6px;overflow-wrap:anywhere}
  #app .range-days [data-action=cal-select-day]{min-height:32px;font-weight:600}

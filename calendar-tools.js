@@ -78,3 +78,81 @@ document.addEventListener('click',e=>{
   const r=dialog.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
 });
+
+// Page the mobile timeline without interrupting vertical scrolling or long-press drag.
+(()=>{
+  let gesture,slide;
+  const mobile=matchMedia('(max-width:767px)');
+  function reset(){
+    if(!gesture)return;
+    gesture.preview?.remove();
+    gesture.grid.style.removeProperty('transform');
+    gesture=null;
+  }
+  document.addEventListener('touchstart',e=>{
+    reset();
+    slide?.cancel();
+    const grid=e.target.closest('[data-calendar-mode="day"] #x-scroll');
+    if(!mobile.matches||!grid||e.touches.length!==1||e.target.closest('input,select,textarea,.x-rz,.x-grip'))return;
+    const {clientX:x,clientY:y}=e.touches[0];
+    if(x<20||x>innerWidth-20)return;
+    gesture={grid,x,y,anchor:Store.state.ui.calendarAnchorDate,width:grid.clientWidth};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    const g=gesture;
+    if(!g)return;
+    if(e.touches.length!==1||document.body.classList.contains('moving')||!g.grid.isConnected)return reset();
+    const dx=e.touches[0].clientX-g.x,dy=e.touches[0].clientY-g.y;
+    if(!g.preview){
+      if(Math.hypot(dx,dy)<10)return;
+      if(Math.abs(dx)<Math.abs(dy)*1.35)return reset();
+    }
+    if(e.cancelable)e.preventDefault();
+    const dir=dx<0?1:-1;
+    if(dir!==g.dir){
+      g.preview?.remove();
+      g.dir=dir;
+      g.date=CalendarLogic.addDays(g.anchor,dir);
+      const template=document.createElement('template');
+      template.innerHTML=dayPreviewHTML(Store.state,g.date);
+      const panel=g.preview=template.content.firstElementChild;
+      panel.removeAttribute('id');
+      panel.classList.add('day-preview');
+      panel.inert=true;
+      panel.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;background:white';
+      g.grid.after(panel);
+      panel.scrollTop=g.grid.scrollTop;
+    }
+    g.dx=Math.max(-g.width,Math.min(g.width,dx));
+    g.grid.style.transform='translate3d('+g.dx+'px,0,0)';
+    g.preview.style.transform='translate3d('+(g.dx+dir*g.width)+'px,0,0)';
+  },{passive:false});
+  document.addEventListener('touchend',e=>{
+    const g=gesture;
+    reset();
+    if(!g?.preview)return;
+    if(e.cancelable)e.preventDefault();
+    if(!g.grid.isConnected||g.anchor!==Store.state.ui.calendarAnchorDate||document.body.classList.contains('moving'))return;
+    const commit=Math.abs(g.dx)>=Math.min(76,g.width*.2);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(commit)Store.actions.setCalendarDate(g.date);
+      return;
+    }
+    // Keep both pages visible as the timeline settles into place.
+    const outgoing=commit?g.grid.cloneNode(true):g.preview;
+    outgoing.removeAttribute('id');
+    outgoing.inert=true;
+    outgoing.classList.add('day-preview');
+    outgoing.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;background:white';
+    g.grid.after(outgoing);
+    outgoing.scrollTop=g.grid.scrollTop;
+    if(commit)Store.actions.setCalendarDate(g.date);
+    const delta=g.dir*g.width;
+    const animate=(node,a,b)=>node.animate([{transform:'translateX('+a+'px)'},{transform:'translateX('+b+'px)'}],{duration:155,easing:'ease-out'});
+    slide=animate(g.grid,g.dx+(commit?delta:0),0);
+    const exit=animate(outgoing,g.dx+(commit?0:delta),commit?-delta:delta);
+    slide.oncancel=slide.onfinish=()=>{exit.cancel();outgoing.remove()};
+  },{passive:false});
+  document.addEventListener('touchcancel',reset);
+  window.addEventListener('blur',reset);
+})();
