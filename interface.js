@@ -54,7 +54,7 @@ const PlanUI=(()=>{
         const reuse=patchGrid(oldGrid,grid);
         // Only patch siblings of the timeline. Detaching the scroller resets
         // scrollTop, even when the same element is inserted again.
-        const selectors=['header','.todo-pane','aside[data-cal-filters]','.planner-bar','.cal-tools','[data-day-strip]'];
+        const selectors=['header','.dock-left','.dock-right','aside[data-cal-filters]','.planner-bar','.cal-tools','[data-day-strip]'];
         part.surfaces ||= new Map();
         for(const selector of selectors){
           const next=content.querySelector(selector);
@@ -106,12 +106,12 @@ const PlanUI=(()=>{
         }
       }
       const nodes=Array.from(content.childNodes);
-      const scrollables='main,aside,.overflow-y-auto,.overflow-x-auto,.overflow-auto';
+      const scrollables='main,aside,[data-panel-scroll],.overflow-y-auto,.overflow-x-auto,.overflow-auto';
       const offsets=new Map();
       if(same)for(const node of part.nodes||[]){
         if(node.nodeType!==1)continue;
         for(const el of [node,...node.querySelectorAll(scrollables)]){
-          if(el.scrollTop||el.scrollLeft)offsets.set(el.id||el.className,[el.scrollLeft,el.scrollTop]);
+          if(el.scrollTop||el.scrollLeft)offsets.set(el.dataset.panelScroll||el.id||el.className,[el.scrollLeft,el.scrollTop]);
         }
       }
       for(const node of part.nodes||[])node.remove();
@@ -131,7 +131,7 @@ const PlanUI=(()=>{
       if(same&&offsets.size)for(const node of nodes){
         if(node.nodeType!==1)continue;
         for(const el of [node,...node.querySelectorAll(scrollables)]){
-          const xy=offsets.get(el.id||el.className);
+          const xy=offsets.get(el.dataset.panelScroll||el.id||el.className);
           if(xy)el.scrollTo(...xy);
         }
       }

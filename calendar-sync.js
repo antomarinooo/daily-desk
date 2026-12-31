@@ -10,7 +10,7 @@
   const state = Store.state;
   const today = CalendarLogic.toISODate;
   const clock = d => [d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
-  let token='', calendars=[], calendar='', stream='work', active=false, busy=false, message='';
+  let token='', calendars=[], active=false, busy=false, message='';
   const profileKey=(calendar,stream)=>'dailyDesk.google.'+JSON.stringify([calendar,stream]);
   const localData=e=>({title:e.title,description:e.description||'',date:e.date,allDay:!!e.allDay,startTime:e.allDay?'':e.startTime,endTime:e.allDay?'':e.endTime,...(e.endDate>e.date?{endDate:e.endDate}:{})});
   function remoteData(e){
@@ -19,9 +19,12 @@
     const last=day?CalendarLogic.addDays(e.end.date,-1):today(end);
     return {title:e.summary||'Untitled event',description:e.description||'',date:day||today(start),allDay:!!day,startTime:day?'':clock(start),endTime:day?'':clock(end),...(last>(day||today(start))?{endDate:last}:{})};
   }
+  function notifications(e){
+    return {useDefault:false,overrides:e.reminder==='email'?[{method:'email',minutes:15}]:[]};
+  }
   function payload(e){
     const time=(t,date=e.date)=>({dateTime:new Date(date+'T'+t+':00').toISOString()});
-    return {summary:e.title,description:e.description||'',start:e.allDay?{date:e.date}:time(e.startTime),end:e.allDay?{date:CalendarLogic.addDays(e.endDate||e.date,1)}:time(e.endTime,e.endDate||e.date)};
+    return {...(e.source==='google'?{}:{reminders:notifications(e)}),summary:e.title,description:e.description||'',start:e.allDay?{date:e.date}:time(e.startTime),end:e.allDay?{date:CalendarLogic.addDays(e.endDate||e.date,1)}:time(e.endTime,e.endDate||e.date)};
   }
   const savedPair=()=>JSON.parse(googleStorage.getItem('dd.google.auto')||'null');
   const scope='https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/calendar.app.created';
@@ -83,7 +86,7 @@
   customElements.define('desk-sync',class extends HTMLElement {
     connectedCallback(){
       this.setAttribute('role','button');this.tabIndex=0;
-      this.setAttribute('aria-haspopup','dialog');this.onclick=()=>openStatus();
+      this.setAttribute('aria-haspopup','dialog');this.onclick=()=>openStatus(this);
       this.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.click()}};
       indicator(this);
     }
@@ -95,7 +98,7 @@
     <small></small><footer><button data-settings>Settings</button><button data-manage-calendars>Calendars</button>
     <button class="primary" data-now>Sync now</button></footer>`;
   document.body.append(popup);
-  function openStatus(){draw();popup.showModal()}
+  function openStatus(anchor){draw();DeskPanels.popover(popup,anchor)}
   popup.onclick=e=>{
     if(e.target.hasAttribute('data-now')){
       if(active)sync();
@@ -121,14 +124,6 @@
     const q=id=>document.getElementById('gc-'+id);
     if(!q('state'))return;
     q('state').textContent=label;
-    if(q('calendar').options.length!==calendars.length||calendars.some((c,i)=>q('calendar').options[i]?.value!==c.id))
-      q('calendar').replaceChildren(...calendars.map(c=>new Option(c.summary,c.id)));
-    q('calendar').value=calendar;
-    for(const key of ['calendar','stream']){
-      q(key).closest('label').hidden=!token||!calendars.length;
-      q(key).disabled=active||wait||!token;
-    }
-    q('stream').value=stream;
     q('connect').hidden=!!token&&!!calendars.length;
     q('connect').disabled=wait||!navigator.onLine;
     q('connect').textContent=connecting?'Connecting…':connectLabel+' Calendar';
@@ -161,14 +156,23 @@
       const data=e&&JSON.stringify(localData(e)),localChanged=data!==link.data;
       if(g&&link.pending&&e){link.data=JSON.stringify(remoteData(g));link.etag=g.etag;delete link.pending;save();continue}
       if(!g&&link.pending)continue;
-      if(g&&e&&data===JSON.stringify(remoteData(g))){link.etag=g.etag;link.data=data;save();continue}
-      if((!g||g.etag!==link.etag)&&localChanged&&(g||e)){
+      if(g&&e&&data===JSON.stringify(remoteData(g))){
+        link.etag=g.etag;link.data=data;
+      }else if((!g||g.etag!==link.etag)&&localChanged&&(g||e)){
         active=false;paused=true;googleStorage.setItem('dd.google.paused','1');throw Error('Conflict: '+(e?.title||g?.summary||id)+'. Align the two copies, then start sync again.');
       }
-      if(!g){if(e){state.events=state.events.filter(x=>x!==e);persist()}delete links[id]}
+      else if(!g){if(e){state.events=state.events.filter(x=>x!==e);persist()}delete links[id]}
       else if(!e){await api(url,'DELETE',null,g.etag);delete links[id]}
       else if(g.etag!==link.etag){Object.assign(e,{endDate:null},remoteData(g));persist();link.etag=g.etag;link.data=JSON.stringify(localData(e))}
       else if(localChanged){const updated=await api(url,'PATCH',payload(e),g.etag);link.etag=updated.etag;link.data=data}
+      if(g&&e){
+        const mail=e.reminder==='email';
+        const legacy=link.mail===undefined&&e.source!=='google';
+        if(legacy||mail!==Boolean(link.mail)){
+          const updated=await api(url,'PATCH',{reminders:notifications(e)},link.etag);
+          link.etag=updated.etag;link.mail=mail;
+        }
+      }
       save();
     }
     for(const rid of pending){
@@ -180,7 +184,7 @@
       if(links[e.id]&&!links[e.id].pending)continue;
       const link=links[e.id]||{id:await googleId(calendar+':'+e.id),pending:true};links[e.id]=link;save();
       const data=JSON.stringify(localData(e)),g=await api(path,'POST',{id:link.id,...payload(e)});
-      links[e.id]={id:g.id,etag:g.etag,data};save();
+      links[e.id]={id:g.id,etag:g.etag,data,mail:e.reminder==='email'};save();
     }
     message='Last synced '+new Date().toLocaleTimeString();
   }
@@ -188,26 +192,35 @@
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
     return 'dd'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
   }
-  async function reminders(owner){
-    const root='/calendars/'+encodeURIComponent(owner)+'/events';
+  async function reminders(owner,taskCalendar=owner){
+    const root='/calendars/'+encodeURIComponent(taskCalendar)+'/events';
     const all=JSON.parse(localStorage.getItem(DDKey+'.links')||'{}');
-    const prefix='alarm:'+owner+':';
-    const pending=new Set(Object.keys(all).filter(k=>k.startsWith(prefix)));
+    const oldPrefix='alarm:'+owner+':',prefix='tasks:'+taskCalendar+':';
+    const pending=new Set(Object.keys(all).filter(k=>k.startsWith(prefix)||k.startsWith(oldPrefix)));
     const commit=()=>localStorage.setItem(DDKey+'.links',JSON.stringify(all));
     for(const t of state.tasks){
-      const date=t.deadlineDate||t.dueDate;
-      if(!date||t.completed||!['popup','email','both'].includes(t.reminder))continue;
-      const start=new Date(date+'T'+((t.deadlineDate?t.deadlineTime:t.startTime)||'09:00'));
-      const key=prefix+t.id, prev=all[key];
-      if(!Number.isFinite(+start)||+start<=Date.now()){pending.delete(key);continue}
-      const signature=JSON.stringify([t.title,date,t.deadlineDate,t.deadlineTime,t.startTime,t.reminder]);
+      if(t.completed||/^(task|desk)-\d+$/.test(t.id))continue;
+      const slots=[];
+      if(t.dueDate&&t.dueDate!==t.deadlineDate)slots.push(['work',t.dueDate,t.startTime]);
+      if(t.deadlineDate)slots.push(['deadline',t.deadlineDate,t.deadlineTime]);
+      for(const [kind,date,time] of slots){
+      const deadline=kind==='deadline',notify=deadline||!t.deadlineDate;
+      const method=notify&&['popup','email','both'].includes(t.reminder)?t.reminder:'';
+      const start=new Date(date+'T'+(time||'09:00'));
+      if(!Number.isFinite(+start))continue;
+      const key=prefix+kind+':'+t.id,prev=all[key];
+      const signature=JSON.stringify([t.title,date,time,t.durationMinutes,t.endDate,method]);
       pending.delete(key);
       if(prev?.signature===signature)continue;
-      const offsets=(t.deadlineDate?[1440,30]:[15]).filter(m=>+start-Date.now()>m*60000);
-      if(!offsets.length)offsets.push(0);
-      const methods=t.reminder==='both'?['popup','email']:[t.reminder];
-      const body={summary:(t.deadlineDate?'Deadline · ':'Task · ')+t.title,visibility:'private',transparency:'transparent',
-        start:{dateTime:start.toISOString()},end:{dateTime:new Date(+start+300000).toISOString()},
+      const offsets=(deadline?[1440,30]:[15]).filter(m=>+start-Date.now()>m*60000);
+      if(!offsets.length&&+start>Date.now())offsets.push(0);
+      const methods=method==='both'?['popup','email']:method?[method]:[];
+      const endDate=!deadline&&t.endDate>=date?t.endDate:date;
+      const until=new Date(Date.parse(endDate)+86400000).toISOString().slice(0,10);
+      const timed=Boolean(time||method);
+      const body={summary:(deadline?'Deadline · ':'')+t.title,visibility:'private',transparency:'transparent',
+        start:timed?{dateTime:start.toISOString()}:{date},
+        end:timed?{dateTime:new Date(+start+(deadline?5:Number(t.durationMinutes)||30)*60000).toISOString()}:{date:until},
         extendedProperties:{private:{dailyDeskReminder:'1'}},
         reminders:{useDefault:false,overrides:methods.flatMap(method=>offsets.map(minutes=>({method,minutes})))}};
       let id=prev?.id;
@@ -216,15 +229,16 @@
         catch(err){if(![404,410].includes(err.status))throw err;id=null}
       }
       if(!id){
-        const seed=[DDOwner,t.id,t.updatedAt,t.createdAt,signature].join('|');
+        const seed=[DDOwner,key,t.updatedAt,t.createdAt,signature].join('|');
         id=await googleId(seed);
         try{await api(root,'POST',{...body,id})}
         catch(err){if(err.status!==409)throw err;await api(root+'/'+id,'PATCH',body)}
       }
       all[key]={id,signature};commit();
+      }
     }
     for(const key of pending){
-      const url=root+'/'+encodeURIComponent(all[key].id);
+      const url=(key.startsWith(oldPrefix)?'/calendars/'+encodeURIComponent(owner)+'/events':root)+'/'+encodeURIComponent(all[key].id);
       try{
         const item=await api(url);
         if(item.extendedProperties?.private?.dailyDeskReminder==='1')await api(url,'DELETE',null,item.etag);
@@ -241,31 +255,48 @@
     }
     identity.googleOwner=owner;
     localStorage.setItem(DDKey+'.links',JSON.stringify(identity));
-    await reminders(owner);
     const key='dd.google.maps.'+owner;
-    const mappings=JSON.parse(googleStorage.getItem(key)||'{}');
-    if(!mappings[stream] && Object.values(mappings).some(pair=>pair.id===calendar))
-      throw Object.assign(Error('This Google calendar is already linked to another Daily Desk calendar.'),{status:409,pair:true});
-    if(mappings[stream]&&mappings[stream].id!==calendar){
-      throw Object.assign(Error('Choose the previously linked Google calendar for this pair.'),{status:409,pair:true});
+    const mappings={...JSON.parse(googleStorage.getItem(key)||'{}'),...identity.calendarMap};
+    // Retain existing pairs, including a previously selected primary calendar.
+    if(saved?.calendar&&saved?.stream&&!saved.automatic&&!mappings[saved.stream]){
+      mappings[saved.stream]={id:saved.calendar,managed:false};
     }
-    mappings[stream] ||= {id:calendar,managed:false};
-    for(const local of TypesAndContracts.EVENT_STREAMS){
+    const saveMaps=()=>{
+      googleStorage.setItem(key,JSON.stringify(mappings));
+      const links=JSON.parse(localStorage.getItem(DDKey+'.links')||'{}');
+      links.calendarMap=mappings;
+      localStorage.setItem(DDKey+'.links',JSON.stringify(links));
+    };
+    const streams=[...TypesAndContracts.EVENT_STREAMS,{id:'tasks',label:'Tasks'}];
+    let owned;
+    for(const local of streams){
       let map=mappings[local.id];
       if(!map){
         const marker='Daily Desk calendar: '+local.id;
-        const existing=(await pages('/users/me/calendarList?minAccessRole=owner')).find(c=>c.description===marker);
-        const remote=existing || await api('/calendars','POST',{summary:local.label,description:marker});
+        owned ||= await pages('/users/me/calendarList?minAccessRole=owner');
+        const existing=owned.find(c=>c.description===marker);
+        const remote=existing||await api('/calendars','POST',{summary:local.label,description:marker});
         map=mappings[local.id]={id:remote.id,managed:true,label:local.label};
-        googleStorage.setItem(key,JSON.stringify(mappings));
+        saveMaps();
       }
-      if(map.managed && map.label!==local.label){
+      if(map.managed&&map.label!==local.label){
         await api('/calendars/'+encodeURIComponent(map.id),'PATCH',{summary:local.label});
         map.label=local.label;
       }
-      googleStorage.setItem(key,JSON.stringify(mappings));
-      await reconcile(map.id,local.id);
     }
+    saveMaps();
+    const errors=[];
+    for(const local of streams){
+      const id=mappings[local.id].id;
+      try{
+        if(local.id==='tasks')await reminders(owner,id);
+        else await reconcile(id,local.id);
+      }catch(err){
+        if(!active||!token||err.status===401||err.status===429)throw err;
+        errors.push(local.label+' · '+err.message);
+      }
+    }
+    if(errors.length)throw Error(errors.join(' / '));
   }
   function retry(fn){
     clearTimeout(retryTimer);
@@ -289,7 +320,7 @@
       if(err.status===409&&err.pair){
         active=false;paused=true;googleStorage.setItem('dd.google.paused','1');
       }else if(active&&(!err.status||err.status===429||err.status>=500)){
-        message='Sync interrupted. Retrying automatically.';retry(sync);
+        message=err.message+' · Retrying automatically.';retry(sync);
       }
     }finally{if(locked)DDCloud.afterGoogle();busy=false;if(queued&&active&&!failed)schedule();else queued=false;draw()}
   }
@@ -297,18 +328,13 @@
     calendars=await pages('/users/me/calendarList?minAccessRole=owner');
     owner=calendars.find(c=>c.primary)?.id||'';
     if(!owner){token='';calendars=[];throw Error('No primary calendar found. Check your Google permissions.')}
-    calendar=owner;
-    stream=TypesAndContracts.EVENT_STREAMS[0]?.id||'work';
-    const mappings=JSON.parse(googleStorage.getItem('dd.google.maps.'+owner)||'{}');
-    if(mappings[stream]&&calendars.some(c=>c.id===mappings[stream].id))calendar=mappings[stream].id;
     saved=savedPair();
-    if(saved&&(!saved.owner||saved.owner===owner)&&calendars.some(c=>c.id===saved.calendar)&&TypesAndContracts.EVENT_STREAMS.some(s=>s.id===saved.stream)){
-      calendar=saved.calendar;stream=saved.stream;
-      if(googleStorage.getItem('dd.google.all.'+calendar)&&!googleStorage.getItem('dd.google.paused')){
-        active=true;message='Connected.';return;
-      }
-    }
-    message='Choose a calendar pair in Settings to start sync.';
+    if(saved?.owner&&saved.owner!==owner){active=false;throw Error('Reconnect the Google account paired with this workspace.')}
+    saved=saved||{owner,automatic:true};
+    googleStorage.setItem('dd.google.auto',JSON.stringify(saved));
+    paused=!!googleStorage.getItem('dd.google.paused');
+    active=!paused;
+    message=paused?'Resolve the conflict, then resume sync.':'All calendars sync automatically.';
   }
   async function restore(){
     if(connecting||busy||active||!navigator.onLine||location.origin!==authorizedOrigin)return;
@@ -317,7 +343,7 @@
       const status=await sessionRequest('status');
       available=!!status.available;
       if(!status.connected&&saved)message='Reconnect to resume your saved calendar pair.';
-      if(status.connected&&saved&&!googleStorage.getItem('dd.google.paused')){
+      if(status.connected&&saved){
         renewable=true;await renew();await identify();failed=false;
       }
     }catch(err){
@@ -366,7 +392,6 @@
       else google.accounts.oauth2.initTokenClient(options).requestAccessToken({prompt:saved?.owner?'':'select_account'});
     }catch(err){error(err)}
   }
-  document.addEventListener('change',e=>{if(e.target.id==='gc-calendar')calendar=e.target.value;if(e.target.id==='gc-stream')stream=e.target.value});
   const confirmBox=document.createElement('dialog');
   confirmBox.className='desk-dialog';
   confirmBox.setAttribute('aria-labelledby','confirm-sync-title');
@@ -384,7 +409,7 @@
     if(busy||connecting)return;
     clearTimeout(retryTimer);clearTimeout(timer);attempt++;
     active=false;queued=false;renewable=false;failed=false;paused=false;lastSuccess=false;
-    token='';calendars=[];owner='';calendar='';saved=null;
+    token='';calendars=[];owner='';saved=null;
     googleStorage.removeItem('dd.google.auto');googleStorage.removeItem('dd.google.paused');
     connecting=true;draw();
     try{await sessionRequest('disconnect');message='Disconnected on this device.'}
@@ -394,11 +419,9 @@
   document.addEventListener('click',e=>{
     if(e.target.id==='gc-connect')authorize();
     if(e.target.id==='gc-stop')confirmAction('Disconnect this device?','Your events stay here. Other devices keep their Google Calendar access.','Disconnect',disconnect);
-    if(e.target.id==='gc-run'&&calendar){
+    if(e.target.id==='gc-run'&&token){
       if(active)return sync();
       confirmAction('Sync all calendars?','Events, edits and deletions sync both ways. Daily Desk creates any missing calendars in Google.','Start sync',()=>{
-        googleStorage.setItem('dd.google.all.'+calendar,'yes');
-        saved={calendar,stream,owner};googleStorage.setItem('dd.google.auto',JSON.stringify(saved));
         googleStorage.removeItem('dd.google.paused');paused=false;active=true;sync();
       });
     }
@@ -407,7 +430,7 @@
     if(!active||!navigator.onLine)return;
     queued=true;draw();clearTimeout(timer);timer=setTimeout(sync,500);
   }
-  const signature=()=>JSON.stringify([TypesAndContracts.EVENT_STREAMS,state.tasks.filter(t=>t.reminder).map(t=>[t.id,t.title,t.reminder,t.dueDate,t.deadlineDate,t.deadlineTime,t.startTime,t.completed]),state.events.map(e=>[e.id,e.stream,localData(e)])]);
+  const signature=()=>JSON.stringify([TypesAndContracts.EVENT_STREAMS,state.tasks.filter(t=>t.dueDate||t.deadlineDate).map(t=>[t.id,t.title,t.reminder,t.dueDate,t.endDate,t.durationMinutes,t.deadlineDate,t.deadlineTime,t.startTime,t.completed]),state.events.map(e=>[e.id,e.stream,e.reminder,localData(e)])]);
   let previous=signature();
   function observe(){const current=signature();if(current!==previous){previous=current;schedule()}draw()}
   const originalSave=Services.repository.saveSnapshot.bind(Services.repository);

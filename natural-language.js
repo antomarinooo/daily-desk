@@ -91,6 +91,11 @@
         if(suffix){if(h>12||h<1)return null;h=h%12+(/pm|tarde|noche/.test(suffix)?12:0)}
         return pad(h)+':'+pad(min);
       }
+      const mail=scan('email\\s+noti(?:fication)?');
+      if(mail){
+        remove(mail);
+        if(!skip.has('email')){r.reminder='email';token('email','Email notification')}
+      }
       const prefix=s.match(/^(event|evento|task|tarea)\s*:\s*/i);
       const forced=prefix&&!skip.has('type')?(/event/i.test(prefix[1])?'event':'task'):null;
       if(prefix&&!skip.has('type'))s=s.slice(prefix[0].length);

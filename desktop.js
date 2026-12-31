@@ -92,7 +92,7 @@ const Desk=(()=>{
     ${[['settings','Settings','settings']].map(view).join('')}
    </div><div class="rail-profile"><daily-desk-account placement="${navWide()?'wide':'compact'}"></daily-desk-account><desk-sync></desk-sync></div></aside>`;
  }
- function tasks(state,week){return DeskPanels.render(state,week,grip('tasks'))}
+ function tasks(state,week,side){return DeskPanels.render(state,week,side)}
  function toolbar(date,mode,iso){
    const thu=new Date(date);thu.setDate(date.getDate()+4-(date.getDay()||7));
    const week=Math.ceil(((Date.UTC(thu.getFullYear(),thu.getMonth(),thu.getDate())-Date.UTC(thu.getFullYear(),0,1))/86400000+1)/7);

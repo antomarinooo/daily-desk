@@ -65,3 +65,14 @@ test('independent work time and deadline time',()=>{
  assert.equal(r.cleanTitle,'Diseñar');assert.equal(r.startTime,'10:00');assert.equal(r.deadlineTime,'18:00');
  assert.equal(r.dueDate,'2026-12-31');assert.equal(r.deadlineDate,'2027-01-01');
 });
+test('email noti is opt-in, removable and separate from the title',()=>{
+ for(const title of ['Enviar informe hasta el viernes email noti','Reunión mañana a las 10 EMAIL NOTI','Viaje desde mañana hasta el viernes email noti']){
+   const r=parse(title,[],[],[],now);
+   assert.equal(r.reminder,'email');assert.doesNotMatch(r.cleanTitle,/email noti/i);
+   assert.equal(r.suggestEvent,!title.startsWith('Enviar'));
+   const off=parse(title,[],[],['email'],now);
+   assert.equal(off.reminder,undefined);assert.equal(off.cleanTitle,r.cleanTitle);
+ }
+ assert.equal(parse('Enviar email mañana',[],[],[],now).reminder,undefined);
+ assert.equal(parse('email noti',[],[],[],now).warning,'Add a title before saving.');
+});

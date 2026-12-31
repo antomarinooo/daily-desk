@@ -25,7 +25,7 @@
       dot.style.backgroundColor=c.color;
       line.append(box,dot,document.createTextNode(c.label));list.append(line);
     }
-    fields.calendar.value='';fill();editor.showModal();
+    fields.calendar.value='';fill();DeskPanels.popover(editor,e.target.closest('[data-manage-calendars]'));
   });
   fields.calendar.onchange=fill;
   fields.label.oninput=()=>fields.label.setCustomValidity('');

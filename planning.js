@@ -10,7 +10,7 @@ function planningFields(t){
     <label>Deadline<input type="date" ${attr('deadlineDate')} value="${esc(t?.deadlineDate)}"></label>
     <label>Deadline time<input type="time" ${attr('deadlineTime')} value="${esc(t?.deadlineTime)}"></label>
     <label>Google Calendar<select ${attr('reminder')}>${[['','Off'],['popup','Notification'],['email','Email'],['both','Both']].map(([v,l])=>`<option value="${v}" ${t?.reminder===v?'selected':''}>${l}</option>`).join('')}</select></label>
-    <small>Requires active Google sync. Adds a private reminder to your primary calendar. Deadline first (1 day and 30 min before), otherwise work date (15 min before). Default time 09:00.</small>
+    <small>Syncs to Tasks in Google Calendar. Email is optional. Deadline first (1 day and 30 min before), otherwise work date (15 min before). Default time 09:00.</small>
   </section>`;
   if(!t)return fields;
   const blocks=Store.state.events.filter(e=>e.linkedTaskId===t.id).sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));

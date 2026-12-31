@@ -22,7 +22,7 @@ function read(el){
 }
 function applyTitle(el){
   const r=read(el);if(!r)return;
-  const id=el.dataset.id,patch={title:r.cleanTitle};el.value=r.cleanTitle;
+  const id=el.dataset.id,patch={title:r.cleanTitle};if(r.reminder)patch.reminder=r.reminder;el.value=r.cleanTitle;
   if(el.dataset.eventEdit){
     const ev=S.events.find(x=>x.id===id);
     if(r.dueDate)patch.date=r.dueDate;

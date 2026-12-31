@@ -1694,7 +1694,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const start = data.startTime || '10:00';
           const defaultEnd = CalendarLogic.minutesToTime(CalendarLogic.timeToMinutes(start) + (Number(data.durationMinutes) || 60));
           const newEvent = {
-            id: generateId('evt'),linkedTaskId:data.linkedTaskId||null,
+            id: generateId('evt'),reminder:data.reminder||null,linkedTaskId:data.linkedTaskId||null,
             title: data.title.trim(),
             description: (data.description || '').trim(),
             date: data.date || CalendarLogic.getTodayISO(),
@@ -2152,6 +2152,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               </button>
             </div>
 
+            ${state.ui.currentView==='inbox'?`<div class="inbox-email"><button type="button" data-action="qc-email" aria-pressed="${parsed.reminder==='email'}" title="Type email noti to enable an email reminder">${icon('mail')} Email noti</button>${parsed.reminder&&!parsed.dueDate&&!parsed.deadlineDate&&!parsed.startTime&&!isEvent?'<span>Add a date for the reminder</span>':''}</div>`:''}
             ${parsed.warning ? `<div class="nlp-warning" role="status">${esc(parsed.warning)}</div>` : ''}
             <!-- Live NLP Detected Metadata Bar -->
             ${hasTokens ? `
@@ -2500,7 +2501,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         }) : [];
 
         return `
-          <div data-calendar-mode="${mode}" class="h-full flex bg-notion-bg animate-clean-fade overflow-hidden">
+          <div data-calendar-mode="${mode}" class="h-full flex bg-notion-bg overflow-hidden">
             ${Desk.tasks(state,weekDays)}
             <aside data-cal-filters class="hidden lg:flex flex-col w-64 border-r border-notion-border bg-notion-sidebar/60 p-4 shrink-0 overflow-y-auto">
               <!-- Mini Month Header -->
@@ -2642,6 +2643,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 ${mode === 'agenda' ? renderAgendaList(state, anchorISO, todayISO, filteredEvents, filteredTasks) : ''}
               </div>
             </div>
+            ${Desk.tasks(state,weekDays,'right')}
           </div>
         `;
       }
@@ -2678,14 +2680,14 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               : `
                 <div class="space-y-5">
                   ${populatedDays.map((d) => `
-                    <div class="border border-notion-border rounded-xl overflow-hidden bg-notion-bg">
+                    <div data-drop-date="${d.iso}" class="border border-notion-border rounded-xl overflow-hidden bg-notion-bg">
                       <div class="px-4 py-2.5 bg-notion-subtle border-b border-notion-border flex items-center justify-between">
                         <span class="text-xs font-semibold text-notion-text">
                           ${CalendarLogic.formatLongDateHeader(d.iso)}
                         </span>
                         ${d.iso === todayISO ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#1F1F1D] text-white">Today</span>` : ''}
                       </div>
-                      <div class="p-3 space-y-2">
+                      <div class="p-3 space-y-2" data-agenda-day="${d.iso}">
                         ${d.events.map((evt) => {
                           const palette = TypesAndContracts.getSoftColorTokens(evt.color);
                           return `
@@ -2721,7 +2723,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                 <span>Capture & Triage</span>
               </div>
               <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight text-notion-text">Inbox</h1>
-              <p class="text-xs sm:text-sm text-notion-muted mt-0.5">Use “hasta” or “until” for a deadline, or enter a date range for an event.</p>
+              <p class="text-xs sm:text-sm text-notion-muted mt-0.5">Use “hasta” or “until” for deadlines, a date range for events and “email noti” for email reminders.</p>
             </div>
 
             <div class="mb-6">
@@ -3232,9 +3234,8 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             </div>
             <section class="sync-settings">
               <div><h2>${icon('calendar-sync')} Google Calendar</h2><span id="gc-state">Disconnected</span></div>
-              <p>Edits sync automatically while connected. Remote updates are checked every minute and when you return. Manage recurring series in Google Calendar.</p>
-              <button type="button" data-manage-calendars>Manage calendars</button><label>Google destination for the first calendar<select id="gc-calendar" disabled></select></label>
-              <label>First Daily Desk calendar<select id="gc-stream">${TypesAndContracts.EVENT_STREAMS.map(st=>`<option value="${st.id}">${esc(st.label)}</option>`).join('')}</select></label>
+              <p>Connecting syncs all Daily Desk calendars automatically. Dated tasks appear in Tasks. Email reminders are optional. Type “email noti” in Inbox to request one.</p>
+              <button type="button" data-manage-calendars>Manage calendars</button>
               <div><button id="gc-connect">Connect Google Calendar</button><button id="gc-run" hidden>Start sync</button><button id="gc-stop" hidden>Disconnect</button></div>
               <small id="gc-message" role="status"></small>
             </section>
@@ -3428,6 +3429,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           </div>
           <div class="ev-pair">
             <label>Calendar<select ${attr('stream')}>${options(TypesAndContracts.EVENT_STREAMS.map(s=>[s.id,s.label]),evt.stream)}</select></label>
+            <label>Reminder<select ${attr('reminder')}>${options([['','Off'],['email','Email · 15 min before']],evt.reminder||'')}</select></label>
             <label>Repeat<select ${edit?`data-x-repeat="event" data-id="${id}"`:'name="repeat"'}>${options(repeats,evt.repeat||'')}</select></label>
             <label>Project<select ${attr('projectId')}>${options(projects,evt.projectId||'')}</select></label>
             <fieldset class="palette-field"><legend>Color</legend><div class="ev-colors">${palette.map(c=>edit?
@@ -4509,6 +4511,15 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               break;
 
             // Quick Capture NLP tokens & type toggle
+            case 'qc-email': {
+              const qc=Store.state.ui.quickCapture;
+              const off=actionEl.getAttribute('aria-pressed')==='true';
+              const raw=qc.rawText.replace(/\bemail\s+noti(?:fication)?\b/ig,'').trim();
+              qc.ignoredKeys=qc.ignoredKeys.filter(k=>k!=='email');
+              Store.actions.updateQuickCaptureText(off?raw:(raw+' email noti ').trimStart());
+              const input=document.getElementById('quick-capture-input');input?.focus();input?.setSelectionRange(input.value.length,input.value.length);
+              break;
+            }
             case 'dismiss-qc-token':
               e.stopPropagation();
               Store.actions.dismissQuickCaptureToken(actionEl.getAttribute('data-key'));
@@ -4721,7 +4732,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
             if (createAsEvent) {
               Store.actions.createEvent({
-                title: parsed.cleanTitle,repeat:parsed.repeat,endDate:parsed.endDate||(parsed.overnight?CalendarLogic.addDays(finalDate||CalendarLogic.getTodayISO(),1):null),
+                title: parsed.cleanTitle,reminder:parsed.reminder||null,repeat:parsed.repeat,endDate:parsed.endDate||(parsed.overnight?CalendarLogic.addDays(finalDate||CalendarLogic.getTodayISO(),1):null),
                 date: finalDate || CalendarLogic.getTodayISO(),
                 allDay: Boolean(parsed.allDay),
                 endTime: parsed.endTime || undefined,
@@ -4734,7 +4745,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               });
             } else {
               Store.actions.createTask({
-                title: parsed.cleanTitle,repeat:parsed.repeat,endDate:parsed.endDate,
+                title: parsed.cleanTitle,reminder:parsed.reminder||null,repeat:parsed.repeat,endDate:parsed.endDate,
                 dueDate: parsed.deadlineDate?parsed.dueDate:finalDate,deadlineDate:parsed.deadlineDate,deadlineTime:parsed.deadlineTime,
                 startTime: parsed.startTime || null,
                 durationMinutes: parsed.durationMinutes || 30,
@@ -4771,7 +4782,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               startTime: fd.get('startTime'),
               endTime: fd.get('endTime'),
               allDay: fd.get('allDay') === 'on',
-              stream: fd.get('stream'),customColor:form.dataset.customColor==='true',
+              reminder:fd.get('reminder')||null,stream: fd.get('stream'),customColor:form.dataset.customColor==='true',
               color: form.dataset.customColor?fd.get('color'):TypesAndContracts.EVENT_STREAMS.find(c=>c.id===fd.get('stream'))?.color||fd.get('color'),
               projectId: fd.get('projectId') || null,
               description: fd.get('description'),

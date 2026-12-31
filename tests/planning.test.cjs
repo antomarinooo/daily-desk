@@ -72,7 +72,7 @@ test('calendar home, filtered panels, projects, kanban and event menu',()=>{
  ctx.innerWidth=1200;ctx.innerHeight=740;
  run(read('panels.js'));
  assert.equal(ctx.store.state.ui.currentView,'calendar');
- const render=()=>run("DeskPanels.render(Store.state,CalendarLogic.getWeekDays(CalendarLogic.getTodayISO(),1),'')");
+ const render=()=>run("DeskPanels.render(Store.state,CalendarLogic.getWeekDays(CalendarLogic.getTodayISO(),1),'left')");
  assert.match(render(),/Tasks/);
  const s=ctx.store.state;
  s.preferences.calendarPanels=[{kind:'tasks',id:'one',filter:'deadlines'},{kind:'projects',id:'two'},{kind:'kanban',id:'three',float:true}];
@@ -83,4 +83,43 @@ test('calendar home, filtered panels, projects, kanban and event menu',()=>{
  assert.equal((menu.match(/set-event-color/g)||[]).length,10);
  assert.match(menu,/Schedule/);assert.match(menu,/Meetings/);assert.doesNotMatch(menu,/Focus Blocks/);
  assert.ok(s.ui.contextMenu.x<1000);
+});
+test('panels share columns, split left and right and retain kanban stage styling',()=>{
+ const s=ctx.store.state;
+ s.preferences.calendarPanels=[{id:'1',kind:'tasks'},{id:'2',kind:'projects',col:'second'},{id:'3',kind:'kanban',side:'right'},{id:'4',kind:'tasks',side:'right'}];
+ const left=run("DeskPanels.render(Store.state,CalendarLogic.getWeekDays(CalendarLogic.getTodayISO(),1),'left')");
+ const right=run("DeskPanels.render(Store.state,CalendarLogic.getWeekDays(CalendarLogic.getTodayISO(),1),'right')");
+ assert.equal(left.match(/data-column-id/g).length,2);
+ assert.equal(right.match(/data-column-id/g).length,1);
+ assert.match(right,/--lane:#eaddfa/);assert.doesNotMatch(left,/panel-board/);
+});
+test('automatic Google sync covers every calendar, opts out of email, handles opt-in and repeat sync',async()=>{
+ const source=read('calendar-sync.js'),calls=[],calendars=[{id:'me',primary:true}],events=new Map();
+ const part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ const state={events:[
+   {id:'a',title:'Meeting',stream:'work',date:'2099-01-01',startTime:'10:00',endTime:'10:30'},
+   {id:'b',title:'Workshop',stream:'other',date:'2099-01-02',allDay:true,reminder:'email'}
+ ],tasks:[{id:'q',title:'Project',dueDate:'2099-01-01',deadlineDate:'2099-01-02'},{id:'z',title:'No date'}]};
+ const env={Store:{state},CalendarLogic:ctx.C,DDKey:'space',DDOwner:'abc',DDGooglePrefix:'',localStorage:storage(),TypesAndContracts:{EVENT_STREAMS:[{id:'work',label:'Meetings'},{id:'other',label:'Other'}]},
+   crypto,TextEncoder,async pages(path){if(path.startsWith('/users'))return calendars;return Array.from(events.entries()).filter(([k])=>k.startsWith(path.split('?')[0]+'/')).map(([,v])=>v)},
+   async api(url,method,data){calls.push({url,method,data});
+     if(url==='/calendars'){const cal={...data,id:'cal'+calendars.length};calendars.push(cal);return cal}
+     let key=method==='POST'?url+'/'+data.id:url;
+     if(method==='POST')assert.ok(!events.has(key));
+     const event={...events.get(key),...data,etag:'rev'+calls.length};events.set(key,event);return event;
+   }
+ };
+ vm.runInNewContext(part('  const googleStorage','  async function sessionRequest')+part('  function persist()', '  function retry(fn)')+part('  async function identify()', '  async function restore()')+';this.enabled=()=>active;',env);
+ await env.identify();assert.equal(env.enabled(),true);await env.reconcileAll();
+ assert.deepEqual(calendars.slice(1).map(c=>c.summary),['Meetings','Other','Tasks']);
+ assert.equal(events.size,4);
+ for(const event of events.values()){
+   assert.equal(event.reminders.useDefault,false);
+   assert.equal(event.reminders.overrides.length,event.summary==='Workshop'?1:0);
+ }
+ const n=calls.length;await env.reconcileAll();assert.equal(calls.length,n);
+ state.events[0].reminder='email';state.events[1].reminder=null;
+ await env.reconcileAll();
+ assert.equal(calls.at(-2).data.reminders.overrides[0].method,'email');
+ assert.equal(calls.at(-1).data.reminders.overrides.length,0);
 });

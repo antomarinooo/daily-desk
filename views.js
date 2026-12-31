@@ -145,6 +145,12 @@ const cmp={
   title:(a,b)=>a.title.localeCompare(b.title),
   manual:(a,b)=>{const p=x=>{const i=cfg.order.indexOf(x.id);return i<0?1e9:i};return p(a)-p(b)}
 };
+function orderKey(parent){
+  const panel=parent.closest('[data-panel]');
+  if(panel)return 'panel:'+panel.dataset.panel+':'+(parent.closest('[data-drop-kanban]')?.dataset.dropKanban||parent.closest('[data-folder]')?.dataset.folder||'list');
+  if(parent.dataset.agendaDay)return 'agenda:'+parent.dataset.agendaDay;
+  return '';
+}
 function sortDom(){
   const parents=new Set([...document.querySelectorAll('[data-context-id]:not(.x-block)')].filter(e=>!inner(e)).map(e=>e.parentElement));
   parents.forEach(p=>{
@@ -155,10 +161,11 @@ function sortDom(){
       const hide=cfg.done==='hide'&&!!item(c).completed&&S.ui.currentView!=='completed'&&!(S.ui.currentView==='tasks'&&S.ui.taskFilters.status==='completed');
       if(hide!==(c.style.display==='none'))c.style.display=hide?'none':'';
     });
+    const key=orderKey(p),custom=key&&cfg.localOrders?.[key];
     const preferred=p.closest('[data-board-sort]')?.dataset.boardSort;
     const order=preferred&&preferred!=='default'&&Object.hasOwn(cmp,preferred)?preferred:cfg.sort;
     const sorted=[...kids].sort((a,b)=>{const x=item(a),y=item(b);
-      return (cfg.done==='bottom'?!!x.completed-!!y.completed:0)||(order==='default'?0:cmp[order](x,y))});
+      return (cfg.done==='bottom'?!!x.completed-!!y.completed:0)||(custom?((custom.indexOf(x.id)+1||1e9)-(custom.indexOf(y.id)+1||1e9)):order==='default'?0:cmp[order](x,y))});
     if(sorted.some((c,i)=>c!==kids[i])){const marks=kids.map(c=>{const m=document.createComment('');c.before(m);return m});sorted.forEach((c,i)=>marks[i].replaceWith(c))}
   });
 }
@@ -170,6 +177,15 @@ document.addEventListener('planify-dragover',e=>{if(sibling(e)){e.preventDefault
 document.addEventListener('planify-drop',e=>{
   const t=sibling(e);if(!t)return;e.preventDefault();e.stopPropagation();
   const ids=[...t.parentElement.children].map(c=>c.dataset.contextId).filter(Boolean),from=dragged.dataset.contextId,to=ids.indexOf(t.dataset.contextId);
+  const key=orderKey(t.parentElement);
+  if(key){
+    const i=ids.indexOf(from);
+    if(i<0||to<0)return;
+    ids.splice(i,1);ids.splice(to,0,from);
+    cfg.localOrders??={};cfg.localOrders[key]=ids;save();
+    if(i<to)t.after(dragged);else t.before(dragged);
+    dragged=null;return;
+  }
   if(cfg.sort!=='manual'){cfg.order=[...document.querySelectorAll('[data-context-id]')].map(c=>c.dataset.contextId);cfg.sort='manual'}
   ids.splice(ids.indexOf(from),1);ids.splice(to,0,from);
   cfg.order=[...cfg.order.filter(i=>!ids.includes(i)),...ids];dragged=null;save();render();
