@@ -437,3 +437,59 @@ html.wide-nav #app .rail-profile desk-sync span{display:block}
  #app [data-calendar-mode=day] #x-scroll{touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
  #app [data-calendar-mode=day] div:has(>#x-scroll){overflow:hidden}
 }
+
+/* Compact calendar editor and shared item actions */
+html body #app .fixed.item-pop[data-action=close-drawer]{display:block!important;padding:0!important;background:transparent!important;backdrop-filter:none!important;z-index:95}
+html body #app .fixed.item-pop[data-action=close-drawer]>aside:is(.task-box,.event-box){
+ position:fixed!important;inset:auto;display:flex;flex-direction:column;max-width:calc(100vw - 16px)!important;width:362px!important;
+ height:auto!important;max-height:var(--available,calc(100dvh - 16px))!important;min-height:0;overflow:hidden!important;
+ background:white;padding:0!important;border:1px solid #20212421!important;border-radius:12px!important;box-shadow:0 3px 8px #1516220a,0 10px 34px #1516221c!important
+}
+#app .item-pop.x-drawer.fixed aside:is(.event-box,.task-box)>div:first-child{min-height:42px;flex:none;flex-wrap:nowrap;gap:0;padding:4px 9px 4px 14px}
+#app .item-pop.x-drawer.fixed aside>div:first-child span{font-size:12px;white-space:nowrap}
+#app .item-pop.x-drawer.fixed aside>div:first-child button{width:30px;min-width:30px;height:30px;min-height:30px;color:#717178}
+#app .item-pop .task-body,#app .item-pop .event-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding:10px}
+#app .item-pop .task-box .task-body,#app .item-pop .event-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:12px 14px 8px;font-size:12px}
+#app .item-pop .task-body>*{margin:0}
+#app .item-pop .task-body>div>label.block,#app .item-pop .event-fields>label{font-size:0;margin:0}
+#app .item-pop :is(.task-body,.event-fields) :is([data-event-edit=title],[data-task-edit=title]){width:100%;font-size:16px!important;font-weight:600;height:30px;min-height:30px;padding:2px 3px;background:none;box-shadow:none;border:0;margin:0}
+#app .item-pop :is(.task-body,.event-fields) textarea[rows]{height:48px;min-height:42px;padding:7px 8px;font-size:13px;resize:vertical;margin:0;border:1px solid #ececef;border-radius:6px}
+#app .task-body>.event-command,#app .event-fields>.event-command{margin:0;padding:5px 7px;min-width:0;background:#f4f5f6}
+#app :is(.task-body,.event-fields) .event-command input[data-event-command]{width:100%;border:none;background:none;margin:0;font-size:13px;min-height:30px;height:30px;padding:3px}
+#app .event-command:focus-within{box-shadow:0 0 0 1px #90b8df}
+#app .event-command input:focus{outline:none}
+#app .item-details{min-width:0;flex:none;font-size:12px;border-top:1px solid #eee}
+#app .item-details summary{cursor:pointer;padding:9px 4px;color:#66666d;font-weight:500;list-style:none;display:flex;align-items:center;gap:8px}
+.item-details summary::-webkit-details-marker{display:none}
+.item-details summary:before{content:'';border:solid currentColor;border-width:0 1.5px 1.5px 0;width:6px;height:6px;transform:rotate(-45deg)}
+.item-details[open] summary:before{transform:rotate(45deg)}
+#app .item-details summary:hover{background:#f6f6f7;border-radius:6px}
+#app .item-details .manual-fields{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#app .item-details .ev-pair,#app .item-details .ev-date{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .item-details fieldset{grid-column:1/-1;min-width:0}
+#app .item-details .task-attrs :is(input,select){max-width:100%;min-width:0;min-height:32px}
+#app .item-details .task-attrs>label,#app .item-details .task-attrs>div:has(>[data-task-edit]){display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,1.65fr);gap:5px}
+#app .item-details .task-attrs>div>span{width:auto}
+#app .item-details .dd-blocks input{width:0;flex:1}
+#app .item-details .dd-blocks input[type=date]{flex:1.6}
+#app .item-details .dd-blocks input[type=number]{flex:.75}
+#app .item-menu{padding:5px;max-height:var(--available,calc(100dvh - 16px))!important;overscroll-behavior:contain}
+#app .item-menu>button{display:block;width:100%;text-align:left;padding:7px 9px;border-radius:6px}
+#app .item-menu>button:hover,#app .menu-priority button:hover{background:#f4f4f5}
+#app .item-menu>button:last-child{color:#bc363e}
+#app .menu-priority{display:flex;gap:4px;padding:5px 8px;border-block:1px solid #eee}
+#app .menu-priority button{flex:1;border:1px solid transparent;height:30px;border-radius:6px;font-weight:600}
+#app .menu-priority button[aria-pressed=true]{border-color:currentColor}
+#app .item-menu .menu-calendar select{max-width:125px;min-width:0}
+@media(max-width:767px){
+ #app .item-pop.x-drawer.fixed aside>div:first-child button{min-width:35px;min-height:38px}
+ #app .item-pop.x-drawer.fixed aside>div:first-child>div{gap:1px}
+ #app .item-pop .event-command button,#app .item-menu button,#app .item-details summary{min-height:38px}
+ #app .item-pop .event-command input[data-event-command]{font-size:16px!important;min-height:38px}
+ #app .item-pop .event-command input::placeholder{font-size:12px}
+ #app .item-pop .task-body>div>label.block,#app .item-pop .event-fields>label{line-height:0}
+ #app .item-pop .event-fields>label>*{line-height:1.35}
+ #app .item-menu .menu-calendar select{font-size:16px}
+}
+#app .fixed[data-action=close-confirm]{z-index:150!important}
+#app .item-pop .event-fields>label :is(input,textarea){line-height:1.35}

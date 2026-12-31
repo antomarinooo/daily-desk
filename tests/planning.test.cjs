@@ -80,7 +80,7 @@ test('calendar home, filtered panels, projects, kanban and event menu',()=>{
  assert.match(result,/Deadlines/);assert.match(result,/data-drop-project/);assert.match(result,/data-drop-kanban="review"/);assert.match(result,/is-floating/);
  const evt=s.events[0];ctx.store.actions.openContextMenu(1199,739,'event',evt.id);
  const menu=run('Overlays.renderContextMenu(Store.state)');
- assert.equal((menu.match(/set-event-color/g)||[]).length,10);
+ assert.equal((menu.match(/ctx-color/g)||[]).length,10);
  assert.match(menu,/Schedule/);assert.match(menu,/Meetings/);assert.doesNotMatch(menu,/Focus Blocks/);
  assert.ok(s.ui.contextMenu.x<1000);
 });
@@ -122,4 +122,51 @@ test('automatic Google sync covers every calendar, opts out of email, handles op
  await env.reconcileAll();
  assert.equal(calls.at(-2).data.reminders.overrides[0].method,'email');
  assert.equal(calls.at(-1).data.reminders.overrides.length,0);
+});
+test('task and event popup have the same actions and start with manual options hidden',()=>{
+ const s=ctx.store.state;s.ui.currentView='calendar';
+ for(const type of ['event','task']){
+  const x=(type==='task'?s.tasks:s.events)[0];
+  ctx.store.actions.openDrawer(type,x.id,{getBoundingClientRect:()=>({left:45,top:40})});
+  const dialog=run('Overlays.renderDetailDrawer(Store.state)');
+  assert.match(dialog,/item-pop/);
+  assert.match(dialog,/<details class="item-details"><summary>Más detalles/);
+  assert.ok(dialog.indexOf('data-event-command')<dialog.indexOf('<details'));
+  assert.ok(dialog.indexOf('<details')<dialog.indexOf('edit="priority"'));
+  ctx.store.actions.openContextMenu(15,40,type,x.id);
+  const menu=run('Overlays.renderContextMenu(Store.state)');
+  assert.equal((menu.match(/ctx-color/g)||[]).length,10);
+  assert.equal((menu.match(/ctx-priority/g)||[]).length,4);
+  assert.match(menu,/data-menu-field="stream"/);assert.match(menu,/data-menu-field="projectId"/);
+ }
+});
+test('natural language property changes share the inbox parser',()=>{
+ const src=read('event-edit.js').split("if(typeof document")[0];
+ const {edit,place}=run(src+';({edit:itemCommand,place:placeItem})');
+ const s={projects:[{id:'p',name:'Design'}],categories:[{id:'cat',name:'Casa'}],tags:[{id:'1',name:'web'}]};
+ const change=(a,k='task')=>edit(a,k,{date:'2026-12-30',startTime:'10:00',endTime:'11:00'},s,new Date(2026,11,30,11));
+ for(const k of ['task','event']){
+  const p=change('mañana a las 15 por 1 hora, color azul, prioridad alta',k);
+  assert.equal(p.priority,'high');assert.equal(p.startTime,'15:00');assert.equal(p.color,'#64A9DF');
+  assert.equal(change('calendario Meetings',k).stream,'work');
+  assert.equal(change('proyecto Design',k).projectId,'p');
+  assert.equal(change('nota: confirmar hora',k).description,'confirmar hora');
+  assert.equal(change('cambia el nombre a Compra',k).title,'Compra');
+  assert.equal(change('cualquier texto',k),null);
+ }
+ const p=change('mañana a las 10, hasta el viernes a las 18');
+ assert.equal(p.dueDate,'2026-12-31');assert.equal(p.startTime,'10:00');assert.equal(p.deadlineDate,'2027-01-01');assert.equal(p.deadlineTime,'18:00');
+ assert.equal(change('bloque mañana de 9 a 10').block.duration,60);
+ assert.equal(change('categoría Casa').categoryId,'cat');
+ assert.equal(change('en progreso').status,'in_progress');
+ assert.equal(change('#web').tagIds[0],'1');
+ assert.equal(change('subtarea: comprar papel').addStep,'comprar papel');
+ for(const [width,height] of [[320,568],[390,844],[390,330],[768,390],[1366,768]]){
+  const view={width,height,left:0,top:64},w=Math.min(362,width-16),h=Math.min(height-16,340);
+  for(const top of [64,height/2,height-50]){
+   const {x,y}=place({left:52,right:width>768?280:width-2,top,bottom:top+60},w,h,view);
+   assert.ok(x>=8&&x+w<=width-8&&y>=72&&y+h<=height+56);
+   if(width>768)assert.equal(x,288);
+  }
+ }
 });

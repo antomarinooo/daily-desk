@@ -65,6 +65,7 @@ function setRepeat(kind,id,value){
   }
   recur();commit();
 }
+window.setItemRepeat=setRepeat;
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 window.repeatLabel=rule=>{
   const [,weeks,days,,until]=rule.split(':');
@@ -320,7 +321,7 @@ setInterval(remind,30000);
     if(!active&&pending?.touch&&pending.el.matches('[data-action="open-event"]')){
       const item=pending.el,p=e.changedTouches[0];
       if(item.isConnected&&Math.hypot(p.clientX-pending.x,p.clientY-pending.y)<=9){
-        e.preventDefault();finish();Store.actions.openDrawer('event',item.dataset.id);return;
+        e.preventDefault();finish();Store.actions.openDrawer('event',item.dataset.id,item);return;
       }
     }
     if(active){e.preventDefault();move(e.changedTouches[0])}

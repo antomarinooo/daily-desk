@@ -192,13 +192,14 @@
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
     return 'dd'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
   }
-  async function reminders(owner,taskCalendar=owner){
+  async function reminders(owner,taskCalendar=owner,streams=null,primary=true){
     const root='/calendars/'+encodeURIComponent(taskCalendar)+'/events';
     const all=JSON.parse(localStorage.getItem(DDKey+'.links')||'{}');
     const oldPrefix='alarm:'+owner+':',prefix='tasks:'+taskCalendar+':';
-    const pending=new Set(Object.keys(all).filter(k=>k.startsWith(prefix)||k.startsWith(oldPrefix)));
+    const pending=new Set(Object.keys(all).filter(k=>k.startsWith(prefix)||(primary&&k.startsWith(oldPrefix))));
     const commit=()=>localStorage.setItem(DDKey+'.links',JSON.stringify(all));
     for(const t of state.tasks){
+      if(streams&&!streams.includes(t.stream||"tasks"))continue;
       if(t.completed||/^(task|desk)-\d+$/.test(t.id))continue;
       const slots=[];
       if(t.dueDate&&t.dueDate!==t.deadlineDate)slots.push(['work',t.dueDate,t.startTime]);
@@ -289,13 +290,20 @@
     for(const local of streams){
       const id=mappings[local.id].id;
       try{
-        if(local.id==='tasks')await reminders(owner,id);
-        else await reconcile(id,local.id);
+        if(local.id!=='tasks')await reconcile(id,local.id);
       }catch(err){
         if(!active||!token||err.status===401||err.status===429)throw err;
         errors.push(local.label+' · '+err.message);
       }
     }
+    // Group calendars that share a Google destination before reconciling task slots.
+    const groups=new Map();
+    for(const local of streams){
+      const id=mappings[local.id].id;
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(local.id);
+    }
+    if(!errors.length)for(const [id,keys] of groups)await reminders(owner,id,keys,keys.includes('tasks'));
     if(errors.length)throw Error(errors.join(' / '));
   }
   function retry(fn){
@@ -430,7 +438,7 @@
     if(!active||!navigator.onLine)return;
     queued=true;draw();clearTimeout(timer);timer=setTimeout(sync,500);
   }
-  const signature=()=>JSON.stringify([TypesAndContracts.EVENT_STREAMS,state.tasks.filter(t=>t.dueDate||t.deadlineDate).map(t=>[t.id,t.title,t.reminder,t.dueDate,t.endDate,t.durationMinutes,t.deadlineDate,t.deadlineTime,t.startTime,t.completed]),state.events.map(e=>[e.id,e.stream,e.reminder,localData(e)])]);
+  const signature=()=>JSON.stringify([TypesAndContracts.EVENT_STREAMS,state.tasks.filter(t=>t.dueDate||t.deadlineDate).map(t=>[t.id,t.title,t.stream,t.reminder,t.dueDate,t.endDate,t.durationMinutes,t.deadlineDate,t.deadlineTime,t.startTime,t.completed]),state.events.map(e=>[e.id,e.stream,e.reminder,localData(e)])]);
   let previous=signature();
   function observe(){const current=signature();if(current!==previous){previous=current;schedule()}draw()}
   const originalSave=Services.repository.saveSnapshot.bind(Services.repository);

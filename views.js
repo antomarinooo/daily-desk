@@ -12,7 +12,7 @@ const STREAM={work:'#2383E2',focus:'#0F7B6C',personal:'#6940A5'};
 
 function colorOf(k,x){
   const proj=S.projects.find(p=>p.id===x.projectId);
-  if(k==='event'&&x.customColor)return x.color;
+  if(x.customColor)return x.color;
   if(cfg.color==='project')return proj?.color||'#9B9A97';
   if(cfg.color==='priority')return PRI[x.priority||'none'];
   if(cfg.color==='type')return k==='event'?TypesAndContracts.EVENT_STREAMS.find(c=>c.id===x.stream)?.color||STREAM[x.stream]||'#2383E2':'#D9730D';
@@ -23,7 +23,7 @@ const deadlineMarker=x=>`<span class="dd-marker"><b>⚑ Deadline${x.deadlineTime
 function body(k,x){
   if(x.deadlineOnly)return deadlineMarker(x);
   const f=t=>C.formatTime(t,S.preferences.timeFormat), proj=S.projects.find(p=>p.id===x.projectId);
-  const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&(x.badgeLabel==='Focus'?'Time block':x.badgeLabel),cfg.project&&proj?.name,cfg.priority&&k==='task'&&x.priority!=='none'&&x.priority].filter(Boolean);
+  const bits=[cfg.time&&x.startTime&&!x.allDay&&f(x.startTime),cfg.label&&k==='event'&&(x.badgeLabel==='Focus'?'Time block':x.badgeLabel),cfg.project&&proj?.name,cfg.priority&&x.priority!=='none'&&x.priority].filter(Boolean);
   const check=k==='task'?`<input type="checkbox" class="notion-checkbox !w-3 !h-3 mr-1" ${x.completed?'checked':''} data-action="toggle-task" data-id="${x.id}">`:'';
   return `<div class="plan-heading font-semibold leading-tight ${x.completed?'line-through opacity-60':''}">${check}<span>${esc(x.title)} ${deadlineBadge(x)}</span></div>`+
     (bits.length?`<div class="opacity-75 text-[10px]">${esc(bits.join(' · '))}</div>`:'')+(cfg.desc&&x.description?`<div class="opacity-75 text-[10px]">${esc(x.description)}</div>`:'');
@@ -209,7 +209,7 @@ const wrap=document.createElement('div');wrap.style.cssText='position:fixed;righ
 wrap.innerHTML=`<div id="x-menu" hidden class="bg-notion-bg border border-notion-border rounded-xl p-3 text-xs space-y-2 shadow-lg overflow-y-auto" style="width:240px;max-height:65vh;margin-bottom:8px"></div><button id="x-view" class="bg-notion-bg border border-notion-border rounded-full px-3 py-2 text-xs shadow float-right">View</button>`;
 document.body.appendChild(wrap);
 const menu=wrap.firstChild;
-window.viewPrefs=()=>row('Open items as',sel('open',OPEN))+row('Sort',sel('sort',{default:'Default',manual:'Manual (drag)',date:'Date and time',priority:'Priority',title:'A–Z'}))+
+window.viewPrefs=()=>row('Outside calendar, open as',sel('open',OPEN))+row('Sort',sel('sort',{default:'Default',manual:'Manual (drag)',date:'Date and time',priority:'Priority',title:'A–Z'}))+
   row('Completed tasks',sel('done',{bottom:'Move to bottom',hide:'Hide',keep:'Keep in place'}))+'<b>Calendar cards</b>'+row('Color by',sel('color',{item:'Item color',project:'Project',priority:'Priority',type:'Type'}))+row('Style',sel('fill',{soft:'Soft',solid:'Solid',outline:'Outline'}))+row('Density',sel('density',{comfortable:'Comfortable',compact:'Compact'}))+
   Object.entries({time:'Time',label:'Event label',desc:'Description',project:'Project',priority:'Priority'}).map(([k,l])=>box(`data-p="${k}"`,l,cfg[k])).join('')+
   '<b>Show panels</b>'+Object.entries({side:'Sidebar',cal:'Calendar panel',top:'Top bar (mobile)',bottom:'Bottom bar (mobile)'}).map(([k,l])=>box(`data-h="${k}"`,l,!cfg.hidden[k])).join('');
@@ -237,9 +237,9 @@ function decorate(){
   const side=q('aside.hidden.md\\:flex'),cal=q('aside.hidden.lg\\:flex'),drawer=q('[data-action="close-drawer"].fixed');
   side?.classList.add('x-side');cal?.classList.add('x-cal');grip(side,'side');grip(cal,'cal');
   if(drawer){
-    drawer.classList.add('x-drawer');grip(drawer.querySelector('aside'),'panel',true);
+    drawer.classList.add('x-drawer');if(!drawer.matches('.item-pop'))grip(drawer.querySelector('aside'),'panel',true);
     const close=drawer.querySelector('button[data-action="close-drawer"]');
-    if(close&&!drawer.querySelector('[data-v=open]'))close.insertAdjacentHTML('beforebegin',sel('open',OPEN));
+    if(close&&!drawer.matches('.item-pop')&&!drawer.querySelector('[data-v=open]'))close.insertAdjacentHTML('beforebegin',sel('open',OPEN));
     const pr=drawer.querySelector('[data-task-edit=priority]');
     if(pr&&!drawer.querySelector('[data-x-color]'))pr.parentElement.insertAdjacentHTML('afterend',`<div class="task-palette"><span>Color</span><div class="ev-colors">${TypesAndContracts.EVENT_PALETTE.map(c=>`<button type="button" title="${c.name}" aria-label="${c.name}" data-x-color="${pr.dataset.id}" data-tone="${c.hex}" aria-pressed="${TypesAndContracts.getSoftColorTokens(find('task',pr.dataset.id)?.color).hex===c.hex}" style="background:${c.soft}"></button>`).join('')}</div></div>`);
   }

@@ -10,7 +10,7 @@ const DeskPanels=(()=>{
   const options=(items,selected)=>Object.entries(items).map(([id,text])=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(text)}</option>`).join('');
   function row(t){
     const id=esc(t.id);
-    return `<div class="todo-item" data-complete="${!!t.completed}" data-drag-type="task" data-drag-id="${id}" data-context-id="${id}" data-context-type="task">
+    return `<div class="todo-item" style="${t.color?`box-shadow:inset 3px 0 ${TypesAndContracts.getSoftColorTokens(t.color).hex}`:''}" data-complete="${!!t.completed}" data-drag-type="task" data-drag-id="${id}" data-context-id="${id}" data-context-type="task">
       <input type="checkbox" class="notion-checkbox" ${t.completed?'checked':''} aria-label="${t.completed?'Reopen':'Complete'} ${esc(t.title)}" data-action="toggle-task" data-id="${id}">
       <div role="button" tabindex="0" data-action="open-task" data-id="${id}" title="${esc(t.title)}">${esc(t.title)} ${deadlineBadge(t)}</div>${icon('grip-vertical')}</div>`;
   }

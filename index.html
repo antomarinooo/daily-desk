@@ -1347,8 +1347,10 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           state.ui.quickCapture = { rawText: '', ignoredKeys: [], forceType: null };
         },
 
-        openDrawer(type, id) {
-          state.ui.drawerItem = { type, id };
+        openDrawer(type, id, source) {
+          const menu=state.ui.contextMenu;
+          const anchor=menu?.id===id?menu.anchor:source?.getBoundingClientRect();
+          state.ui.drawerItem = { type, id, anchor };
           state.ui.contextMenu = null;
           notify(false);
         },
@@ -1414,15 +1416,15 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           }
         },
 
-        openContextMenu(x, y, itemType, id) {
+        openContextMenu(x, y, itemType, id, source) {
           const menuWidth = 232;
-          const menuHeight = 332;
+          const menuHeight = 430;
           const safeX = Math.min(x, window.innerWidth - menuWidth - 12);
           const safeY = Math.min(y, window.innerHeight - menuHeight - 12);
           state.ui.contextMenu = {
             x: Math.max(12, safeX),
             y: Math.max(12, safeY),
-            itemType,
+            itemType, anchor:source?.closest('[data-action=close-drawer]')?state.ui.drawerItem?.anchor:source?.getBoundingClientRect(),
             id,
           };
           notify(false);
@@ -1734,6 +1736,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const idx = state.events.findIndex((e) => e.id === id);
           if (idx === -1) return;
           const prior=state.events[idx];
+          if(patch.stream&&!prior.customColor&&!patch.color)patch.color=TypesAndContracts.EVENT_STREAMS.find(c=>c.id===patch.stream)?.color||prior.color;
           if('date' in patch && prior.endDate && !('endDate' in patch)){
             const days=(Date.parse(prior.endDate)-Date.parse(prior.date))/86400000;
             patch={...patch,endDate:patch.date && Number.isFinite(days)?CalendarLogic.addDays(patch.date,Math.max(0,days)):null};
@@ -1973,7 +1976,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const date=when?CalendarLogic.toISODate(when):task.dueDate;
           const time=when?when.toLocaleTimeString('en',{hour:'numeric',minute:'2-digit',hour12:state.preferences.timeFormat!=='24h'}):task.startTime?CalendarLogic.formatTime(task.startTime,state.preferences.timeFormat):'';
           const meta=[totalSubtasks?`${completedSubtasks}/${totalSubtasks} subtasks`:'',...taskTags.map(t=>'#'+t.name)].filter(Boolean);
-          return `<div class="list-task ${done?'is-done':''} ${isBulkSelected?'bulk-selected-row':''}" data-complete="${!!task.completed}" data-task-row="${task.id}" data-context-id="${task.id}" data-context-type="task" data-drag-type="task" data-drag-id="${task.id}" style="--item-color:${project?.color||'#c3c3cb'}">
+          return `<div class="list-task ${done?'is-done':''} ${isBulkSelected?'bulk-selected-row':''}" data-complete="${!!task.completed}" data-task-row="${task.id}" data-context-id="${task.id}" data-context-type="task" data-drag-type="task" data-drag-id="${task.id}" style="--item-color:${task.color||project?.color||'#c3c3cb'}">
             <div class="list-check">
               <button type="button" class="batch ${hasAnyBulkSelected?'shown':''}" data-action="toggle-bulk-select" data-id="${task.id}" aria-pressed="${isBulkSelected}" title="Select for batch actions">${icon(isBulkSelected?'square-check':'square-dashed')}</button>
               <input class="notion-checkbox" type="checkbox" data-action="toggle-task" data-id="${task.id}" ${done?'checked':''} aria-label="${done?'Reopen':'Complete'} ${esc(task.title)}">
@@ -1990,7 +1993,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         }
         return `
           <div
-            data-complete="${!!task.completed}" data-task-row="${task.id}" style="--item-color:${project?.color || task.color || '#a4afc1'}"
+            data-complete="${!!task.completed}" data-task-row="${task.id}" style="${task.color?`box-shadow:inset 3px 0 ${TypesAndContracts.getSoftColorTokens(task.color).hex};`:''}--item-color:${task.color || project?.color || '#a4afc1'}"
             data-context-type="task"
             data-context-id="${task.id}"
             ${draggable ? `draggable="false" data-drag-type="task" data-drag-id="${task.id}"` : ''}
@@ -2474,10 +2477,11 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
       // 3. CALENDAR VIEW (Reference #4: Mini Month Sidebar + Stream Checkboxes + Pastel Time Blocks + Current Time Pill)
       function calendarItems(state,streams){
         const filteredEvents = state.events.filter((e) => streams[e.stream || 'work'] !== false);
-        const filteredTasks = streams.tasks ? state.tasks.flatMap(t=>{
+        const filteredTasks = state.tasks.flatMap(t=>{
+          if(streams[t.stream||'tasks']===false)return [];
           if(!t.deadlineDate||CalendarLogic.includesDay(t,t.deadlineDate))return [t];
           return [t,{...t,dueDate:t.deadlineDate,endDate:null,startTime:null,deadlineOnly:true}];
-        }) : [];
+        });
 
         return {filteredEvents,filteredTasks};
       }
@@ -3102,7 +3106,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               const priority=TypesAndContracts.PRIORITY_META[t.priority]||TypesAndContracts.PRIORITY_META.none;
               const meta=(t.subtasks||[]);
               const short=String(t.id).split('-').pop().slice(-4).toUpperCase();
-              return `<article class="board-card" data-context-type="task" data-context-id="${t.id}" data-drag-type="task" data-drag-id="${t.id}" data-complete="${!!t.completed}">
+              return `<article class="board-card" style="${t.color?`border-left:3px solid ${TypesAndContracts.getSoftColorTokens(t.color).hex}`:''}" data-context-type="task" data-context-id="${t.id}" data-drag-type="task" data-drag-id="${t.id}" data-complete="${!!t.completed}">
                <div class="card-meta">
                 <input class="notion-checkbox" type="checkbox" data-action="toggle-task" data-id="${t.id}" aria-label="Toggle ${esc(t.title)}" ${t.completed?'checked':''}>
                 <span>${esc(project.name.slice(0,3).toUpperCase())}-${esc(short)}</span>
@@ -3419,6 +3423,16 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
      * ============================================================================
      */
     const Overlays = (() => {
+      function commandBox(kind,item){
+        return `<div class="event-command">
+          <input data-event-command="${esc(item.id)}" data-kind="${kind}" autocomplete="off" aria-label="Edit in natural language" enterkeyhint="done" placeholder="${kind==='task'?'Mañana a las 10, hasta el viernes':'Mañana a las 15 por 1 hora'}">
+          <button type="button" disabled>Apply</button>
+          <output aria-live="polite"></output>
+        </div>`;
+      }
+      function optionsButton(kind,id){
+        return `<button type="button" data-action="open-context-btn" aria-label="More actions" data-context-type="${kind}" data-context-id="${esc(id)}">${icon('more-horizontal','w-4 h-4')}</button>`;
+      }
       function eventFields(state,evt,edit=false) {
         const id=esc(evt.id);
         const attr=k=>edit?`data-event-edit="${k}" data-id="${id}"`:`name="${k}"`;
@@ -3429,6 +3443,9 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         const projects=[['','None'],...state.projects.filter(p=>p.status!=='archived'||p.id===evt.projectId).map(p=>[p.id,p.name])];
         return `<div class="event-fields">
           <label class="ev-title">Event title<input type="text" ${attr('title')} value="${esc(evt.title)}" placeholder="Add a title" required ${edit?'':'autofocus'}></label>
+          ${edit?`<label>Description<textarea ${attr('description')} rows="2" placeholder="Add notes…">${esc(evt.description)}</textarea></label>
+          ${commandBox('event',evt)}
+          <details class="item-details"><summary>Más detalles</summary><div class="manual-fields">`:''}
           <label class="ev-all"><input type="checkbox" class="notion-checkbox" ${edit?`data-action="toggle-event-allday" data-id="${id}"`:'name="allDay"'} ${evt.allDay?'checked':''}> All day</label>
           <div class="ev-date">
             <label>From<input type="date" ${attr('date')} value="${esc(evt.date)}" required></label>
@@ -3436,6 +3453,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             ${['startTime','endTime'].map((k,i)=>`<label class="ev-time" ${evt.allDay?'hidden':''}>${i?'End':'Start'}<input type="time" ${attr(k)} value="${esc(evt[k])}" required ${evt.allDay?'disabled':''}></label>`).join('')}
           </div>
           <div class="ev-pair">
+            ${edit?`<label>Priority<select ${attr('priority')}>${options(Object.entries(TypesAndContracts.PRIORITY_META).map(([id,m])=>[id,m.code+' · '+m.label]),evt.priority||'none')}</select></label>`:''}
             <label>Calendar<select ${attr('stream')}>${options(TypesAndContracts.EVENT_STREAMS.map(s=>[s.id,s.label]),evt.stream)}</select></label>
             <label>Reminder<select ${attr('reminder')}>${options([['','Off'],['email','Email · 15 min before']],evt.reminder||'')}</select></label>
             <label>Repeat<select ${edit?`data-x-repeat="event" data-id="${id}"`:'name="repeat"'}>${options(repeats,evt.repeat||'')}</select></label>
@@ -3444,7 +3462,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               `<button type="button" title="${c.name}" aria-label="${c.name}" aria-pressed="${color===c.hex}" data-action="set-event-color" data-id="${id}" data-color="${c.hex}" style="background:${c.soft}"></button>`:
               `<input type="radio" name="color" value="${c.hex}" title="${c.name}" aria-label="${c.name}" style="background:${c.soft}" ${color===c.hex?'checked':''}>`).join('')}</div></fieldset>
           </div>
-          <label>Description<textarea ${attr('description')} rows="3" placeholder="Add notes…">${esc(evt.description)}</textarea></label>
+          ${edit?'</div></details>':`<label>Description<textarea ${attr('description')} rows="3" placeholder="Add notes…">${esc(evt.description)}</textarea></label>`}
         </div>`;
       }
 
@@ -3456,14 +3474,15 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const task = state.tasks.find((t) => t.id === item.id);
           if (!task) return '';
           return `
-            <div class="fixed inset-0 z-40 flex items-end md:items-stretch justify-end bg-black/25 animate-clean-fade" data-action="close-drawer">
-              <aside class="task-box w-full md:max-w-md bg-notion-bg h-[88vh] md:h-full rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l border-notion-border flex flex-col safe-bottom" data-boundary>
+            <div class="fixed ${state.ui.currentView==="calendar"?"item-pop":""} inset-0 z-40 flex items-end md:items-stretch justify-end bg-black/25 " data-action="close-drawer">
+              <aside role="dialog" aria-label="Edit task" class="task-box w-full md:max-w-md bg-notion-bg h-[88vh] md:h-full rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l border-notion-border flex flex-col safe-bottom" data-boundary>
                 <div class="px-4 py-3 border-b border-notion-border flex items-center justify-between shrink-0">
                   <div class="flex items-center gap-2">
                     <input type="checkbox" class="notion-checkbox" ${task.completed ? 'checked' : ''} data-action="toggle-task" data-id="${task.id}" />
                     <span class="text-xs font-medium text-notion-muted">${task.completed ? 'Completed' : 'Complete task'}</span>
                   </div>
                   <div class="flex items-center gap-1">
+                    ${optionsButton('task',task.id)}
                     <button data-action="duplicate-task" data-id="${task.id}" class="ui-interactive p-1.5 rounded-md hover:bg-notion-subtle text-notion-muted hover:text-notion-text" title="Duplicate task">
                       ${icon('copy', 'w-4 h-4')}
                     </button>
@@ -3499,12 +3518,15 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                     >${esc(task.description)}</textarea>
                   </div>
 
+                  ${commandBox('task',task)}
+                  <details class="item-details"><summary>Más detalles</summary>
                   <div class="task-attrs space-y-3 pt-2 border-t border-notion-border text-xs">
                     <div class="flex items-center justify-between gap-3">
                       <span class="text-notion-muted flex items-center gap-1.5 w-28 shrink-0">${icon('calendar', 'w-3.5 h-3.5')} Work date</span>
                       <input type="date" aria-label="Work date" data-task-edit="dueDate" data-id="${task.id}" value="${task.dueDate || ''}"
                              class="flex-1 px-2.5 py-1.5 rounded-lg border border-notion-border bg-notion-bg text-notion-text" />
                     </div><label class="flex items-center justify-between gap-3">Work ends<input type="date" data-task-edit="endDate" data-id="${task.id}" min="${task.dueDate||''}" value="${task.endDate||''}"></label>
+                    <label class="flex items-center justify-between gap-3">Calendar<select data-task-edit="stream" data-id="${task.id}">${[{id:'tasks',label:'Tasks'},...TypesAndContracts.EVENT_STREAMS].map(c=>`<option value="${esc(c.id)}" ${(task.stream||'tasks')===c.id?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label>
                     ${planningFields(task)}
 
                     <div class="flex items-center justify-between gap-3">
@@ -3516,7 +3538,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                     <div class="flex items-center justify-between gap-3">
                       <span class="text-notion-muted flex items-center gap-1.5 w-28 shrink-0">${icon('hourglass', 'w-3.5 h-3.5')} Duration</span>
                       <select data-task-edit="durationMinutes" data-id="${task.id}" class="flex-1 px-2.5 py-1.5 rounded-lg border border-notion-border bg-notion-bg text-notion-text">
-                        ${[15, 25, 30, 45, 50, 60, 90, 120].map((m) => `
+                        ${[...new Set([15,25,30,45,50,60,90,120,Number(task.durationMinutes)||30])].sort((a,b)=>a-b).map((m) => `
                           <option value="${m}" ${Number(task.durationMinutes) === m ? 'selected' : ''}>${CalendarLogic.formatDuration(m)}</option>
                         `).join('')}
                       </select>
@@ -3610,6 +3632,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                       </button>
                     </form>
                   </div>
+                  </details>
                 </div>
               </aside>
             </div>
@@ -3620,13 +3643,14 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
           const evt = state.events.find((e) => e.id === item.id);
           if (!evt) return '';
           return `
-            <div class="fixed inset-0 z-40 flex items-end md:items-stretch justify-end bg-black/25 animate-clean-fade" data-action="close-drawer">
+            <div class="fixed ${state.ui.currentView==="calendar"?"item-pop":""} inset-0 z-40 flex items-end md:items-stretch justify-end bg-black/25 " data-action="close-drawer">
               <aside role="dialog" aria-label="Edit event" class="event-box w-full md:max-w-md bg-notion-bg h-[85vh] md:h-full rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l border-notion-border flex flex-col safe-bottom" data-boundary>
                 <div class="px-4 py-3 border-b border-notion-border flex items-center justify-between">
                   <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-notion-subtle border border-notion-border text-notion-muted">
                     Edit event
                   </span>
                   <div class="flex items-center gap-1">
+                    ${optionsButton('event',evt.id)}
                     <button data-action="duplicate-event" data-id="${evt.id}" class="ui-interactive p-1.5 rounded-md hover:bg-notion-subtle text-notion-muted hover:text-notion-text" title="Duplicate event">
                       ${icon('copy', 'w-4 h-4')}
                     </button>
@@ -3639,11 +3663,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
                   </div>
                 </div>
 
-                <div class="event-scroll overflow-y-auto"><div class="event-command">
-                  <input data-event-command="${esc(evt.id)}" autocomplete="off" aria-label="Edit in natural language" enterkeyhint="done" placeholder="Mañana a las 15 por 1 hora">
-                  <button type="button" disabled>Apply</button>
-                  <output aria-live="polite"></output>
-                </div>${eventFields(state,evt,true)}</div>
+                <div class="event-scroll overflow-y-auto">${eventFields(state,evt,true)}</div>
               </aside>
             </div>
           `;
@@ -4077,93 +4097,25 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
         const todayISO = CalendarLogic.getTodayISO();
         const tomorrowISO = CalendarLogic.addDays(todayISO, 1);
 
-        if (ctx.itemType === 'task') {
-          const task = state.tasks.find((t) => t.id === ctx.id);
-          if (!task) return '';
-          return `
-            <div class="fixed inset-0 z-50" data-action="close-context-menu">
-              <div
-                style="left: ${ctx.x}px; top: ${ctx.y}px;"
-                data-boundary
-                class="fixed w-52 rounded-xl border border-notion-border bg-notion-bg py-1.5 text-xs text-notion-text animate-clean-fade"
-              >
-                <button data-action="open-task" data-id="${task.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('panel-right-open', 'w-3.5 h-3.5 text-notion-muted')} Open details
-                </button>
-                <button data-action="toggle-task" data-id="${task.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('check-circle-2', 'w-3.5 h-3.5 text-notion-muted')} ${task.completed ? 'Reopen task' : 'Complete'}
-                </button>
-                <button data-action="duplicate-task" data-id="${task.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('copy', 'w-3.5 h-3.5 text-notion-muted')} Duplicate
-                </button>
-
-                <div class="my-1 border-t border-notion-border"></div>
-                <div class="px-3 py-1 text-[10px] font-semibold uppercase text-notion-light">Schedule</div>
-                <button data-action="ctx-task-date" data-id="${task.id}" data-date="${todayISO}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('sun', 'w-3.5 h-3.5 text-[#D9730D]')} Move to Today
-                </button>
-                <button data-action="ctx-task-date" data-id="${task.id}" data-date="${tomorrowISO}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('calendar', 'w-3.5 h-3.5 text-notion-muted')} Move to Tomorrow
-                </button>
-                <button data-action="ctx-task-date" data-id="${task.id}" data-date="" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('inbox', 'w-3.5 h-3.5 text-notion-muted')} Clear date (Inbox)
-                </button>
-
-                <div class="my-1 border-t border-notion-border"></div>
-                <div class="px-3 py-1 text-[10px] font-semibold uppercase text-notion-light">Priority</div>
-                <div class="px-2 py-1 flex items-center gap-1">
-                  ${['high', 'medium', 'low', 'none'].map((pKey) => {
-                    const meta = TypesAndContracts.PRIORITY_META[pKey];
-                    return `
-                      <button data-action="ctx-task-priority" data-id="${task.id}" data-priority="${pKey}"
-                              class="ui-interactive flex-1 py-1 rounded text-center text-[11px] font-medium border ${task.priority === pKey ? 'border-notion-text bg-notion-subtle' : 'border-notion-border hover:bg-notion-subtle'}"
-                              style="color: ${meta.color};">
-                        ${meta.code}
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-
-                <div class="my-1 border-t border-notion-border"></div>
-                <button data-action="delete-task" data-id="${task.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-[#FDEBEC] text-[#D9383A] flex items-center gap-2">
-                  ${icon('trash-2', 'w-3.5 h-3.5')} Delete task
-                </button>
-              </div>
-            </div>
-          `;
-        }
-
-        if (ctx.itemType === 'event') {
-          const evt = state.events.find((e) => e.id === ctx.id);
-          if (!evt) return '';
-          return `
-            <div class="fixed inset-0 z-50" data-action="close-context-menu">
-              <div
-                style="left: ${ctx.x}px; top: ${ctx.y}px;"
-                data-boundary
-                class="event-menu fixed rounded-xl border border-notion-border bg-notion-bg py-1.5 text-xs text-notion-text animate-clean-fade"
-              >
-                <button data-action="open-event" tabindex="0" data-id="${evt.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('panel-right-open', 'w-3.5 h-3.5 text-notion-muted')} Edit event
-                </button>
-                <div class="menu-colors" role="group" aria-label="Event color">${TypesAndContracts.EVENT_PALETTE.map(c=>`<button type="button" data-action="set-event-color" data-color="${c.hex}" data-id="${esc(evt.id)}" aria-pressed="${TypesAndContracts.getSoftColorTokens(evt.color).hex===c.hex}" aria-label="${c.name}" title="${c.name}" style="--swatch:${c.hex}"></button>`).join('')}</div>
-                <label class="menu-calendar">Calendar<select data-event-edit="stream" data-id="${esc(evt.id)}">${TypesAndContracts.EVENT_STREAMS.map(c=>`<option value="${esc(c.id)}" ${c.id===evt.stream?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label>
-                <button data-action="duplicate-event" data-id="${evt.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('copy', 'w-3.5 h-3.5 text-notion-muted')} Duplicate
-                </button>
-                <button data-action="ctx-event-date" data-id="${evt.id}" data-date="${todayISO}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-notion-subtle flex items-center gap-2">
-                  ${icon('sun', 'w-3.5 h-3.5 text-[#D9730D]')} Move to Today
-                </button>
-                <div class="my-1 border-t border-notion-border"></div>
-                <button data-action="delete-event" data-id="${evt.id}" class="ui-interactive w-full px-3 py-1.5 text-left hover:bg-[#FDEBEC] text-[#D9383A] flex items-center gap-2">
-                  ${icon('trash-2', 'w-3.5 h-3.5')} Delete event
-                </button>
-              </div>
-            </div>
-          `;
-        }
-
-        return '';
+        const kind=ctx.itemType,task=kind==='task';
+        const item=(task?state.tasks:state.events).find(x=>x.id===ctx.id);
+        if(!item)return '';
+        const id=esc(item.id),calendars=[...(task?[{id:'tasks',label:'Tasks'}]:[]),...TypesAndContracts.EVENT_STREAMS];
+        const button=(action,label,extra='')=>`<button type="button" data-action="${action}" data-id="${id}" ${extra}>${label}</button>`;
+        const select=(label,key,values,current)=>`<label class="menu-calendar">${label}<select data-menu-field="${key}">${values.map(c=>`<option value="${esc(c.id)}" ${c.id===current?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label>`;
+        return `<div class="fixed inset-0 z-50" data-action="close-context-menu">
+          <div class="event-menu item-menu fixed rounded-xl border border-notion-border text-xs text-notion-text" role="dialog" aria-label="${task?'Task':'Event'} actions" style="left:${ctx.x}px;top:${ctx.y}px" data-boundary>
+            ${button('open-'+kind,'Edit '+kind)}
+            <div class="menu-colors" role="group" aria-label="Color">${TypesAndContracts.EVENT_PALETTE.map(c=>button('ctx-color','',`data-color="${c.hex}" aria-pressed="${!!item.color&&TypesAndContracts.getSoftColorTokens(item.color).hex===c.hex}" aria-label="${c.name}" title="${c.name}" style="--swatch:${c.hex}"`)).join('')}</div>
+            <div class="menu-priority" role="group" aria-label="Priority">${Object.entries(TypesAndContracts.PRIORITY_META).map(([key,m])=>button('ctx-priority',m.code,`data-priority="${key}" title="${m.label}" aria-pressed="${(item.priority||'none')===key}" style="color:${m.color}"`)).join('')}</div>
+            ${select('Calendar','stream',calendars,item.stream||(task?'tasks':'work'))}
+            ${select('Project','projectId',[{id:'',label:'None'},...state.projects.map(p=>({id:p.id,label:p.name}))],item.projectId||'')}
+            ${button('ctx-'+kind+'-date','Move to Today',`data-date="${todayISO}"`)}
+            ${button('ctx-'+kind+'-date','Move to Tomorrow',`data-date="${tomorrowISO}"`)}
+            ${task?button('ctx-task-date','Clear date (Inbox)')+button('toggle-task',item.completed?'Reopen task':'Complete'):''}
+            ${button('duplicate-'+kind,'Duplicate')}
+            ${button('delete-'+kind,'Delete '+kind)}
+          </div></div>`;
       }
 
       function renderBulkActionBar(state) {
@@ -4401,6 +4353,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               break;
 
             case 'toggle-task':
+              if(Store.state.ui.contextMenu)Store.actions.closeContextMenu();
               e.stopPropagation();
               Store.actions.toggleTaskComplete(id,actionEl);
               break;
@@ -4442,7 +4395,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             }
 
             case 'open-task':
-              Store.actions.openDrawer('task', id);
+              Store.actions.openDrawer('task', id, actionEl);
               break;
 
             case 'open-task-from-search':
@@ -4451,7 +4404,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               break;
 
             case 'open-event':
-              Store.actions.openDrawer('event', id);
+              Store.actions.openDrawer('event', id, actionEl);
               break;
 
             case 'open-context-btn': {
@@ -4459,7 +4412,7 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               const rect = actionEl.getBoundingClientRect();
               const cType = actionEl.getAttribute('data-context-type');
               const cId = actionEl.getAttribute('data-context-id');
-              Store.actions.openContextMenu(rect.left - 160, rect.bottom + 4, cType, cId);
+              Store.actions.openContextMenu(rect.left - 160, rect.bottom + 4, cType, cId,actionEl);
               break;
             }
 
@@ -4474,11 +4427,12 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
               break;
             }
 
-            case 'ctx-task-priority': {
-              const prio = actionEl.getAttribute('data-priority');
-              Store.actions.updateTask(id, { priority: prio }, 'Change priority');
+            case 'ctx-color':
+            case 'ctx-priority': {
+              const kind=Store.state.ui.contextMenu.itemType;
+              const patch=action==='ctx-color'?{color:actionEl.dataset.color,customColor:true}:{priority:actionEl.dataset.priority};
               Store.actions.closeContextMenu();
-              Store.showToast('Priority updated', true);
+              Store.actions[kind==='task'?'updateTask':'updateEvent'](id,patch,'Edit '+kind);
               break;
             }
 
@@ -4705,12 +4659,13 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
 
         // Right-click context menu
         window.addEventListener('contextmenu', (e) => {
-          const target=e.target.closest('[data-context-type],[data-action="open-event"],[data-drag-type="event"]');
+          if(e.target.closest('textarea,select,input:not([type=checkbox]),[contenteditable=true]')||document.body.classList.contains('moving'))return;
+          const target=e.target.closest('[data-context-type],[data-action=open-event],[data-action=open-task],[data-task-row],[data-drag-type]');
           if(!target||!app.contains(target)||target.closest('[data-action=close-context-menu]'))return;
-          const type=target.dataset.contextType||'event',id=target.dataset.contextId||target.dataset.id||target.dataset.dragId;
+          const d=target.dataset,type=d.contextType||d.dragType||(d.action==='open-task'||d.taskRow?'task':'event'),id=d.contextId||d.id||d.dragId||d.taskRow;
           if(!id||!['event','task'].includes(type))return;
           e.preventDefault();e.stopPropagation();
-          Store.actions.openContextMenu(e.clientX,e.clientY,type,id);
+          Store.actions.openContextMenu(e.clientX,e.clientY,type,id,target);
         },true);
 
         // Form Submissions (including NLP Quick Capture)
@@ -4902,6 +4857,12 @@ const key=K+'_damaged_'+Date.now();window.__damaged={raw,key};localStorage.setIt
             return;
           }
 
+          if(target.dataset.menuField){
+            const {itemType,id}=Store.state.ui.contextMenu;
+            Store.actions.closeContextMenu();
+            Store.actions[itemType==='task'?'updateTask':'updateEvent'](id,{[target.dataset.menuField]:target.value||null},'Edit '+itemType);
+            return;
+          }
           const filterSelect = target.getAttribute('data-filter-select');
           if (filterSelect) {
             Store.actions.updateTaskFilters({ [filterSelect]: target.value });

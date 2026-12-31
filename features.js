@@ -102,7 +102,7 @@ function decorate(){
     main.insertAdjacentHTML('afterbegin',`<div id="x-summary" class="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-notion-border text-xs text-notion-muted"><span>Done today: <b>${done}</b></span><span>Last 7 days: <b>${week}</b></span>${late?`<button data-f="late" class="${CTL}">Move ${late} overdue to today</button>`:''}</div>`);
   }
   const es=document.querySelector('.event-fields [data-event-edit=stream]'),ev=es&&S.events.find(x=>x.id===es.dataset.id);
-  if(ev?.seriesId&&!document.querySelector('[data-f=series]'))es.closest('.event-fields').insertAdjacentHTML('afterend',`<button type="button" data-f="series" data-id="${ev.seriesId}" class="${CTL}">Delete whole series</button>`);
+  if(ev?.seriesId&&!document.querySelector('[data-f=series]'))es.closest('.manual-fields').insertAdjacentHTML('beforeend',`<button type="button" data-f="series" data-id="${ev.seriesId}" class="${CTL}">Delete whole series</button>`);
   const st=document.getElementById('x-settings');
   if(st&&!st.querySelector('[data-f=ics-out]'))st.insertAdjacentHTML('beforeend',`<div class="flex gap-2"><button data-f="ics-out" class="${CTL}">Export calendar (.ics)</button><button data-f="ics-in" class="${CTL}">Import .ics</button></div>`);
 }

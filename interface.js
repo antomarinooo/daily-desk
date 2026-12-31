@@ -78,6 +78,8 @@ const PlanUI=(()=>{
         const fields='[data-event-edit],[data-task-edit]';
         const input=prev.querySelector(fields);
         if(input&&input.dataset.id===content.querySelector(fields)?.dataset.id){
+          const details=content.querySelector('.item-details');
+          if(details&&prev.querySelector('.item-details')?.open)details.open=true;
           const a=document.createElement('template'),b=document.createElement('template');
           a.innerHTML=part.html;b.innerHTML=html;
           const editable='textarea[data-event-edit],textarea[data-task-edit],input[type=text][data-task-edit],input[type=text][data-event-edit]';

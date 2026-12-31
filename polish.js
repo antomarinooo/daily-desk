@@ -13,7 +13,7 @@
    if(el.dataset.section)A.setView('settings',{section:el.dataset.section});
    if(el.dataset.tone){
      el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));
-     A.updateTask(el.dataset.xColor,{color:el.dataset.tone},'Task color');
+     A.updateTask(el.dataset.xColor,{color:el.dataset.tone,customColor:true},'Task color');
    }
    if(el.dataset.sample){
      const input=document.querySelector('#quick-capture-input');
