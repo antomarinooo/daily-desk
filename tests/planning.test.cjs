@@ -104,6 +104,8 @@ test('automatic Google sync covers every calendar, opts out of email, handles op
    crypto,TextEncoder,async pages(path){if(path.startsWith('/users'))return calendars;return Array.from(events.entries()).filter(([k])=>k.startsWith(path.split('?')[0]+'/')).map(([,v])=>v)},
    async api(url,method,data){calls.push({url,method,data});
      if(url==='/calendars'){const cal={...data,id:'cal'+calendars.length};calendars.push(cal);return cal}
+     if(method==='DELETE'){events.delete(url);return {}}
+     if(!method)return events.get(url);
      let key=method==='POST'?url+'/'+data.id:url;
      if(method==='POST')assert.ok(!events.has(key));
      const event={...events.get(key),...data,etag:'rev'+calls.length};events.set(key,event);return event;
@@ -122,6 +124,11 @@ test('automatic Google sync covers every calendar, opts out of email, handles op
  await env.reconcileAll();
  assert.equal(calls.at(-2).data.reminders.overrides[0].method,'email');
  assert.equal(calls.at(-1).data.reminders.overrides.length,0);
+ state.tasks[0].stream='work';
+ await env.reconcileAll();await env.reconcileAll();
+ assert.equal(events.size,4);
+ assert.equal(state.events.length,2);
+ assert.equal([...events.keys()].filter(key=>key.startsWith('/calendars/cal1/')).length,3);
 });
 test('task and event popup have the same actions and start with manual options hidden',()=>{
  const s=ctx.store.state;s.ui.currentView='calendar';
@@ -156,6 +163,10 @@ test('natural language property changes share the inbox parser',()=>{
  }
  const p=change('mañana a las 10, hasta el viernes a las 18');
  assert.equal(p.dueDate,'2026-12-31');assert.equal(p.startTime,'10:00');assert.equal(p.deadlineDate,'2027-01-01');assert.equal(p.deadlineTime,'18:00');
+ assert.equal(change('media hora','event').endTime,'10:30');
+ assert.equal(change('una hora y media','event').endTime,'11:30');
+ assert.equal(change('cada 2 semanas los lunes y miércoles hasta el 31 de enero','event').repeat,'custom:2:13:2026-12-30:2027-01-31');
+ assert.equal(change('fin del evento mañana','event').endDate,'2026-12-31');
  assert.equal(change('bloque mañana de 9 a 10').block.duration,60);
  assert.equal(change('categoría Casa').categoryId,'cat');
  assert.equal(change('en progreso').status,'in_progress');
